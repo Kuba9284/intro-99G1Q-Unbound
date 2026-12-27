@@ -1,6 +1,6 @@
 # 99G1Q cinematic intro
 
-Open `dist/index.html` in a desktop browser with WebGL 2. It needs no server and no network.
+Open `index.html` in a desktop browser with WebGL 2. It needs no server and no network.
 A rendered preview with sound is in `preview/`.
 
 Keys: Space pause, Esc skip, R replay, E editor, F frame rate.
@@ -24,6 +24,13 @@ The wide shot has the runner on the left and the slot machine far off at the rig
 the run stops well short of it. The machine is not shown once the lettering appears.
 
 The pacing of the text half follows the reference intro it was modelled on. All footage, sound and lettering are original.
+
+## Export to MP4
+
+Press **Export MP4** on the start screen, or in the editor, where you can pick 1080p or 720p and 30 or
+60 fps. Frames are rendered one at a time, so a slow computer only makes the export take longer; keep the
+tab open until it finishes. The file is H.264 with AAC sound (VP9 or AV1 if the browser has no H.264
+encoder). It uses your current settings.
 
 ## Editing
 
@@ -59,7 +66,7 @@ Leave the second text empty to play only the first.
 
 ```sh
 npm install
-node build.mjs                  # writes dist/index.html
+node build.mjs                  # writes index.html
 python3 tools/test.py           # needs Python Playwright, Pillow, NumPy and Chrome
 python3 tools/preview.py        # renders a preview MP4 (needs ffmpeg)
 python3 tools/fonts.py          # only to regenerate assets/fonts (needs fontTools, brotli, skia-pathops)
@@ -86,4 +93,5 @@ python3 tools/fonts.py          # only to regenerate assets/fonts (needs fontToo
 
 ## Licences
 
-Three.js and opentype.js are MIT; the fonts are under the SIL Open Font License. The texts are embedded at the top of `dist/index.html`.
+Three.js and opentype.js are MIT; Mediabunny and its AAC encoder package are MPL-2.0, and the encoder
+inside it is FFmpeg's (LGPL-2.1+); the fonts are under the SIL Open Font License. The texts are embedded at the top of `index.html`.

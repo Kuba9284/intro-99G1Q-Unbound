@@ -84,6 +84,13 @@ export function createDirector(canvas) {
       camera.aspect = w / h; camera.updateProjectionMatrix();
       post.setSize();
     },
+    /** exact output size for video export; the canvas keeps its size on screen */
+    resizeExact(w, h) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      post.setSize();
+    },
     /** compile every shader variant up front so nothing stalls mid-shot */
     warmup(tl, cfg) {
       for (const t of [tl.characterReveal + 0.5, tl.machineReveal + 0.2, tl.sprintStart + 0.5, tl.reveal1 + 0.2, tl.reveal1 + 2]) renderAt(t, tl, cfg);

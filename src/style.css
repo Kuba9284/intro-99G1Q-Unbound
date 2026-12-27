@@ -38,3 +38,11 @@ output{font-variant-numeric:tabular-nums;color:#a2946c;text-align:right}
 .status{color:#ffd980;min-height:1.4em}
 .fps{position:fixed;left:8px;top:6px;color:#8f8;font:12px monospace;display:none;pointer-events:none}
 .fps.on{display:block}
+
+.panel .transport select{background:#17130c;border:1px solid #4a3a19;color:inherit;border-radius:3px;padding:3px 6px;font:inherit}
+.export{z-index:5;justify-content:flex-end;padding:0 16px 6vh;box-sizing:border-box}
+.export .card{display:flex;flex-direction:column;align-items:center;gap:8px;width:min(420px,100%);box-sizing:border-box;padding:16px 18px;background:rgba(12,10,7,.94);border:1px solid #6b5424;border-radius:6px;text-align:center}
+.export strong{color:#d4af37;letter-spacing:.2em;text-transform:uppercase}
+.export p{margin:0;color:#a2946c;font-variant-numeric:tabular-nums}
+.export progress{width:100%;accent-color:#d4af37}
+.export a{color:#ffd980}

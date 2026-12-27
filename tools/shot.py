@@ -1,7 +1,7 @@
-"""Headless Chrome harness: load dist/index.html over file://, block all network, run JS steps, save screenshots."""
+"""Headless Chrome harness: load index.html over file://, block all network, run JS steps, save screenshots."""
 import sys, json, pathlib
 from playwright.sync_api import sync_playwright
-URL = pathlib.Path(__file__).resolve().parent.parent.joinpath('dist/index.html').as_uri()
+URL = pathlib.Path(__file__).resolve().parent.parent.joinpath('index.html').as_uri()
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
         '--autoplay-policy=no-user-gesture-required']
 

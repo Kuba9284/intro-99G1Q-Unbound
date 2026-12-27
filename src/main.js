@@ -6,6 +6,7 @@ import { createPlayback } from './playback.js';
 import { registerFont } from './title.js';
 import { createUI } from './ui.js';
 import { renderSoundtrack } from './audio.js';
+import { exportMp4 } from './export.js';
 
 const uiRoot = document.getElementById('ui');
 let director;
@@ -13,10 +14,11 @@ try { director = createDirector(document.getElementById('stage')); }
 catch (err) { uiRoot.textContent = 'This intro needs WebGL 2. ' + err.message; throw err; }
 
 let cfg = loadConfig(), tl = buildTimeline(cfg);
-let ui, view = [innerWidth, innerHeight], rebuildTimer = 0, audioTimer = 0;
+let ui, view = [innerWidth, innerHeight], rebuildTimer = 0, audioTimer = 0, exporting = null;
 
 let frames = 0, since = performance.now();
 const draw = t => {
+  if (exporting) return;                              // the canvas belongs to the video being written
   director.renderAt(t, tl, cfg);
   ui?.tick(t);
   frames++;
@@ -77,6 +79,28 @@ const api = {
     playback.seek(Math.min(playback.time, tl.duration));
     applyAll();
   },
+  get exporting() { return !!exporting; },
+  cancelExport() { exporting?.abort(); },
+  async exportVideo({ width, height, fps }, onProgress = () => {}) {
+    if (exporting) throw new Error('An export is already running.');
+    const resume = playback.time;
+    playback.seek(resume);                             // stops sound and the animation loop
+    clearTimeout(rebuildTimer); applyAll();            // settle any edit still waiting to be drawn
+    const controller = new AbortController(), snapshot = structuredClone(cfg), times = buildTimeline(snapshot);
+    exporting = controller;
+    const canvas = director.renderer.domElement;
+    canvas.style.width = `${view[0]}px`; canvas.style.height = `${view[1]}px`; canvas.style.objectFit = 'contain';
+    try {
+      director.resizeExact(width, height);
+      return await exportMp4({ canvas, renderFrame: t => director.renderAt(t, times, snapshot), tl: times, cfg: snapshot,
+        width, height, fps, signal: controller.signal, onProgress });
+    } finally {
+      exporting = null;
+      canvas.style.objectFit = '';
+      director.resize(cfg, ...view);
+      if (ui.editing) draw(resume); else playback.reset();
+    }
+  },
   async loadFile(kind, file) {
     const data = await file.arrayBuffer();
     if (kind === 'font') {
@@ -103,15 +127,18 @@ ui.refresh();
 playback.prepare();
 
 addEventListener('resize', () => {
+  if (exporting) { view = [innerWidth, innerHeight]; return; }
   if (ui.editing) ui.toggleEditor(true); else api.layout(innerWidth, innerHeight);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) playback.pause(); });
 
 // public hooks for embedding the intro in a game
+const unlessExporting = fn => (...args) => exporting ? undefined : fn(...args);
 window.CasinoIntro = {
-  play: () => playback.play(), pause: () => playback.pause(), resume: () => playback.resume(), replay: () => playback.replay(),
-  skip: () => playback.skip(), reset: () => playback.reset(), seek: t => playback.seek(t),
+  play: unlessExporting(() => playback.play()), pause: unlessExporting(() => playback.pause()), resume: unlessExporting(() => playback.resume()),
+  replay: unlessExporting(() => playback.replay()), skip: unlessExporting(() => playback.skip()), reset: unlessExporting(() => playback.reset()),
+  seek: unlessExporting(t => playback.seek(t)),
   get state() { return playback.state; }, get time() { return playback.time; }, get config() { return structuredClone(cfg); },
 };
-window.__intro = { renderAt: t => draw(t), renderAudio: () => renderSoundtrack(tl, cfg), director, intro: director.intro, renderer: director.renderer, camera: director.camera,
+window.__intro = { exportVideo: api.exportVideo, renderAt: t => draw(t), renderAudio: () => renderSoundtrack(tl, cfg), director, intro: director.intro, renderer: director.renderer, camera: director.camera,
   get tl() { return tl; }, get cfg() { return cfg; } };

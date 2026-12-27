@@ -53,8 +53,44 @@ export function createUI(root, api) {
   let editor = false, idleTimer = 0;
   const button = (label, fn, cls = '') => el('button', { type: 'button', textContent: label, className: cls, onclick: e => { e.currentTarget.blur(); fn(); } });
 
+  // ----- MP4 export -----
+  const sizeSelect = el('select', {}, el('option', { value: '1920x1080', textContent: '1080p' }), el('option', { value: '1280x720', textContent: '720p' }));
+  const rateSelect = el('select', {}, el('option', { value: '30', textContent: '30 fps' }), el('option', { value: '60', textContent: '60 fps' }));
+  const exportTitle = el('strong'), exportNote = el('p'), bar = el('progress', { max: 1 });
+  const saveLink = el('a', { textContent: 'Save the video again' });
+  const cancelExport = button('Cancel', () => api.cancelExport());
+  const closeExport = button('Close', () => { exporter.hidden = true; URL.revokeObjectURL(saveLink.href); saveLink.removeAttribute('href'); refresh(); });
+  const exporter = el('div', { className: 'overlay export', hidden: true },
+    el('div', { className: 'card' }, exportTitle, bar, exportNote, saveLink, cancelExport, closeExport));
+
+  async function runExport() {
+    const [width, height] = sizeSelect.value.split('x').map(Number), fps = Number(rateSelect.value), began = performance.now();
+    const show = (title, note, done = false) => {
+      exportTitle.textContent = title; exportNote.textContent = note;
+      cancelExport.hidden = done; closeExport.hidden = !done;
+    };
+    exporter.hidden = false; saveLink.hidden = true; bar.hidden = false; bar.value = 0;
+    show('Exporting MP4', 'Preparing…');
+    try {
+      const { blob, codec } = await api.exportVideo({ width, height, fps }, p => {
+        if (p.stage === 'sound') return show('Exporting MP4', 'Building the soundtrack…');
+        bar.value = p.done;
+        const left = (performance.now() - began) / 1000 * (1 - p.done) / p.done;
+        show('Exporting MP4', `Frame ${p.frame} of ${p.frames}${p.frame > 10 ? `, about ${Math.ceil(left)} s left` : ''}. Keep this tab open.`);
+      });
+      const name = (api.config().branding.gameTitle.replace(/[^\p{L}\p{N}_-]+/gu, '_') || 'casino') + '-intro.mp4';
+      saveLink.href = URL.createObjectURL(blob); saveLink.download = name; saveLink.hidden = false; bar.hidden = true;
+      show('Video ready', `${name}: ${width}×${height}, ${fps} fps, ${codec}, ${(blob.size / 1e6).toFixed(1)} MB`, true);
+      saveLink.click();
+    } catch (err) {
+      bar.hidden = true;
+      if (err.name === 'AbortError') show('Export cancelled', 'Nothing was saved.', true);
+      else { console.error(err); show('Export failed', err.message, true); }
+    }
+  }
+
   const start = el('div', { className: 'overlay start' },
-    button('Play intro', () => api.playback.play(), 'primary'), button('Customize', () => toggleEditor(true)),
+    button('Play intro', () => api.playback.play(), 'primary'), button('Customize', () => toggleEditor(true)), button('Export MP4', runExport),
     el('p', { textContent: 'Space pause  ·  Esc skip  ·  R replay  ·  E editor  ·  F frame rate' }));
   const after = el('div', { className: 'overlay after' }, button('Replay', () => api.playback.replay()));
   const lobbyName = el('h1'), lobbySub = el('h2');
@@ -75,6 +111,7 @@ export function createUI(root, api) {
   const panel = el('aside', { className: 'panel' },
     el('header', {}, el('strong', { textContent: 'Intro editor' }), button('Close', () => toggleEditor(false))),
     transport, scrub, clockLabel, fields,
+    el('div', { className: 'transport' }, sizeSelect, rateSelect, button('Export MP4', runExport)),
     el('div', { className: 'transport' },
       button('Export JSON', () => {
         const a = el('a', { download: 'intro-config.json', href: URL.createObjectURL(new Blob([JSON.stringify(api.config(), null, 2)], { type: 'application/json' })) });
@@ -153,6 +190,7 @@ export function createUI(root, api) {
   }
 
   addEventListener('keydown', e => {
+    if (!exporter.hidden) { if (e.key === 'Escape') (api.exporting ? cancelExport : closeExport).click(); return; }
     if (e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
     const p = api.playback, k = e.key.toLowerCase();
     if (k === ' ') { if (e.target.matches('button, summary')) return; e.preventDefault(); p.toggle(); }
@@ -167,7 +205,7 @@ export function createUI(root, api) {
     idleTimer = setTimeout(() => document.body.classList.remove('awake'), 1800);
   });
 
-  root.append(start, after, lobby, skip, panel, fps, importer);
+  root.append(start, after, lobby, skip, panel, fps, importer, exporter);
   buildFields();
   return { refresh, tick, say, toggleEditor, fps, get editing() { return editor; } };
 }

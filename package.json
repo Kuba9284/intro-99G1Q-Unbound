@@ -9,7 +9,9 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.8",
     "esbuild": "^0.28.2",
+    "mediabunny": "^1.66.8",
     "opentype.js": "^1.3.4",
     "three": "^0.188.0"
   },
