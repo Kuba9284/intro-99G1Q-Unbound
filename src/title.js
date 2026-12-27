@@ -1,6 +1,6 @@
-// TitleRevealController + LightSweepController.
-// The title is ordinary lit geometry: no emissive, no environment map, no opacity.
-// With no light on it, it renders as exactly black. Only lights ever change.
+// TitleRevealController: two lines of real 3D lettering, shown one after the other.
+// The letters are ordinary lit geometry: no emissive, no environment map, no opacity.
+// With no light on them they render exactly black. The smoke behind them is what draws their silhouette.
 import * as THREE from 'three';
 import { TTFLoader } from 'three/examples/jsm/loaders/TTFLoader.js';
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
@@ -11,10 +11,12 @@ import playfair from '../assets/fonts/playfair-display.ttf';
 import bebas from '../assets/fonts/bebas-neue.ttf';
 import montserrat from '../assets/fonts/montserrat.ttf';
 import bodoni from '../assets/fonts/bodoni-moda.ttf';
-import { clamp, ramp, monotone } from './math.js';
+import { clamp, ramp } from './math.js';
+import { TEXT_U } from './lightshow.js';
 
-export const FONT_FILES = { bodoni, cinzel, 'playfair': playfair, 'bebas': bebas, montserrat };
+export const FONT_FILES = { bebas, montserrat, bodoni, cinzel, playfair };
 export const TITLE_ORIGIN = new THREE.Vector3(0, 9, -60);
+export const VIEW_H = 8, VIEW_W = VIEW_H * 16 / 9;    // size of the frame at the lettering, at 16:9
 const loader = new TTFLoader();
 const cache = new Map();
 const toBuffer = u8 => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
@@ -23,8 +25,8 @@ export function registerFont(name, arrayBuffer) {
   cache.set(name, new Font(loader.parse(arrayBuffer)));
 }
 function getFont(name) {
-  if (!cache.has(name)) registerFont(FONT_FILES[name] ? name : 'bodoni', toBuffer(FONT_FILES[name] || bodoni));
-  return cache.get(name) || cache.get('bodoni');
+  if (!cache.has(name) && FONT_FILES[name]) registerFont(name, toBuffer(FONT_FILES[name]));
+  return cache.get(name) || getFont('bebas');
 }
 
 /** One line of extruded, letter-spaced text, centred on x = 0 with its baseline at y = 0. */
@@ -35,7 +37,7 @@ function lineGeometry(text, font, size, spacing, depth, bevel) {
     const glyph = glyphs[ch] || glyphs['?'];
     if (!glyph) continue;
     if (ch.trim()) {
-      const g = new TextGeometry(ch, { font, size, depth, curveSegments: 10, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 4 });
+      const g = new TextGeometry(ch, { font, size, depth, curveSegments: 10, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 3 });
       g.translate(x, 0, 0); parts.push(g);
     }
     x += glyph.ha * scale + spacing * size;
@@ -50,93 +52,97 @@ function lineGeometry(text, font, size, spacing, depth, bevel) {
   return merged;
 }
 
+const HAZE_FS = `uniform float gain, time, headX, capH; uniform vec3 color; varying vec2 p;
+float hash(vec2 v){ return fract(sin(dot(v, vec2(41.3, 289.1))) * 43758.5453); }
+float noise(vec2 v){ vec2 i = floor(v), f = fract(v); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 v){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a * noise(v); v = v * 2.03 + 7.1; a *= 0.5; } return s; }
+void main(){
+  float smoke = fbm(p * vec2(0.55, 0.9) + vec2(time * 0.12, 0.0));
+  smoke = smoothstep(0.22, 0.85, smoke);
+  float dy = p.y - capH * 0.55;
+  float band = exp(-pow(dy / (dy > 0.0 ? capH * 0.8 + smoke * 0.5 : capH * 0.6), 2.0));
+  float near = 0.22 + 0.78 * exp(-pow((p.x - headX) / 3.6, 2.0));
+  float side = 1.0 - smoothstep(6.0, 9.5, abs(p.x));
+  gl_FragColor = vec4(color * gain * band * near * side * (0.25 + 1.1 * smoke), 1.0);
+}`;
+
 export function createTitle() {
   const root = new THREE.Group(); root.position.copy(TITLE_ORIGIN);
-  const mainMat = new THREE.MeshPhysicalMaterial({ clearcoat: 0.35, clearcoatRoughness: 0.2 });
-  const subMat = new THREE.MeshPhysicalMaterial({ roughness: 0.4, metalness: 0.55 });
-  const text = new THREE.Group(), rig = new THREE.Group();
-  root.add(text, rig);
+  const mats = [new THREE.MeshPhysicalMaterial(), new THREE.MeshPhysicalMaterial()];
+  const lines = [new THREE.Group(), new THREE.Group()], rig = new THREE.Group();
+  root.add(...lines, rig);
+
+  const haze = new THREE.Mesh(new THREE.PlaneGeometry(20, 9), new THREE.ShaderMaterial({
+    uniforms: { gain: { value: 0 }, time: { value: 0 }, headX: { value: 0 }, capH: { value: 1.4 }, color: { value: new THREE.Color(0.11, 0.092, 0.072) } },
+    vertexShader: `varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: HAZE_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  haze.position.z = -1.6;
+  rig.add(haze);
 
   const point = () => { const l = new THREE.PointLight(0xffffff, 0, 4, 1.4); rig.add(l); return l; };
   const head = point(), under = point();
-  const trail = Array.from({ length: 9 }, point);
-  const metrics = { width: 10, height: 3, centerY: 0 };
+  const lamps = Array.from({ length: 9 }, point);
+  const info = [{ width: 4, cap: 1.4, frac: 0.3 }, { width: 4, cap: 1.4, frac: 0.3 }];
 
   function build(cfg) {
     const b = cfg.branding;
-    text.children.forEach(m => m.geometry.dispose()); text.clear();
-    const lines = [];
-    const add = (str, fontName, mat, targetW, maxH, spacing, depth, bevel) => {
-      if (!str.trim()) return null;
+    [[b.gameTitle, b.font], [b.subtitle, b.subtitleFont]].forEach(([str, fontName], i) => {
+      lines[i].children.forEach(m => m.geometry.dispose()); lines[i].clear();
+      if (!str.trim()) return;
       const font = getFont(fontName);
-      const probe = lineGeometry(str, font, 1, spacing, 0.1, 0);
-      if (!probe) return null;
-      const s = probe.boundingBox.getSize(new THREE.Vector3()); probe.dispose();
-      const size = Math.min(targetW / s.x, maxH / s.y);
-      const mesh = new THREE.Mesh(lineGeometry(str, font, size, spacing, depth, bevel), mat);
-      text.add(mesh); lines.push(mesh); return mesh;
-    };
-    const f = b.fontSize;
-    const studio = add(b.studioName.toUpperCase(), b.subtitleFont, subMat, 5 * f, 0.34 * f, 0.35, 0.06, 0.008);
-    const title = add(b.gameTitle, b.font, mainMat, 10 * f, 2.9 * f, b.letterSpacing, 0.42 * f, 0.045 * f);
-    const sub = add(b.subtitle.toUpperCase(), b.subtitleFont, subMat, 6.4 * f, 0.58 * f, 0.5, 0.1, 0.014);
-    // stack the lines and centre the block on y = 0
-    let y = 0;
-    const place = (mesh, gap) => {
-      if (!mesh) return;
-      const bb = mesh.geometry.boundingBox;
-      y -= gap; mesh.position.y = y - bb.max.y; y -= bb.max.y - bb.min.y;
-    };
-    place(studio, 0); place(title, studio ? 0.45 * f : 0); place(sub, 0.55 * f);
-    for (const m of lines) m.position.y -= y / 2;
-    metrics.height = Math.max(0.5, -y);
-    metrics.width = Math.max(1, ...lines.map(m => m.geometry.boundingBox.max.x - m.geometry.boundingBox.min.x));
+      const size1 = g => { g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()); g.dispose(); return s; };
+      const probe = lineGeometry(str, font, 1, b.letterSpacing, 0.1, 0), capGeo = lineGeometry('H', font, 1, 0, 0.1, 0);
+      if (!probe || !capGeo) return;
+      const natural = size1(probe).x, capRatio = size1(capGeo).y;
+      // like the original: up to half the frame wide, with a modest cap height
+      const size = Math.min(VIEW_W * 0.48 / natural, VIEW_H * 0.125 / capRatio) * b.fontSize;
+      const mesh = new THREE.Mesh(lineGeometry(str, font, size, b.letterSpacing, 0.22, 0.02), mats[i]);
+      lines[i].add(mesh);
+      const width = mesh.geometry.boundingBox.max.x - mesh.geometry.boundingBox.min.x;
+      Object.assign(info[i], { width, cap: capRatio * size, frac: width / VIEW_W });
+    });
   }
 
   function applyConfig(cfg) {
     const b = cfg.branding;
-    mainMat.color.set(b.textColor); mainMat.metalness = b.metalness; mainMat.roughness = b.roughness;
-    subMat.color.set(b.subtitleColor);
-    for (const l of [head, under, ...trail]) l.color.set(cfg.lighting.sweepColor);
+    [b.textColor, b.subtitleColor].forEach((c, i) => { mats[i].color.set(c); mats[i].metalness = b.metalness; mats[i].roughness = b.roughness; });
+    for (const l of [head, under, ...lamps]) l.color.set(cfg.lighting.sweepColor);
   }
 
-  /** Sweep head position (title-local x) and the light levels for time t. */
-  function update(t, tl, cfg) {
-    const L = cfg.lighting, W = metrics.width, H = metrics.height;
-    const R = 2.4 * Math.max(0.3, L.sweepWidth);            // range of the travelling light
-    const Z = Math.min(1.6, R * 0.45);
-    const reach = Math.sqrt(Math.max(0.1, R * R - Z * Z));  // how far along the letters it gets
-    const u = clamp((t - tl.sweepStart) / tl.sweepDuration);
-    const x0 = -W / 2 - reach - 0.2, x1 = W / 2 + reach + 0.6;
-    const x = monotone([[0, x0], [0.125, -W / 2 - reach * 0.35], [1 / 3, -0.5], [0.583, W * 0.14], [0.833, W / 2 - 0.2], [1, x1]], u);
-    const sweeping = t >= tl.sweepStart && t < tl.sweepEnd;
-    const fade = sweeping ? ramp(0, 0.05, u) * (1 - ramp(0.9, 1, u)) : 0;
-    const gain = L.sweepIntensity / 100;
-    head.distance = R; under.distance = R; head.decay = under.decay = 2.5;
-    head.position.set(x, H * 0.12, Z); under.position.set(x - 0.35, -H * 0.32, Z * 0.85);
-    head.intensity = 52 * gain * fade; under.intensity = 24 * gain * fade;
+  const localX = u => (u - TEXT_U) * VIEW_W;
 
-    // The wake: fixed lamps along the light's path. Each one switches on only after the head has
-    // passed, and never reaches further ahead than the head itself, so nothing is lit early.
-    const RT = 4.2, ZT = 2.3, top = H / 2 + 0.55, bottom = -H / 2 - 0.45;
-    const passed = t >= tl.sweepEnd ? 1 : 0;
-    trail.forEach((l, i) => {
+  /** Place the lights for the light-show state s. */
+  function update(t, cfg, s) {
+    const L = cfg.lighting, { width: W, cap: H } = info[s.which];
+    lines[0].visible = s.which === 0; lines[1].visible = s.which === 1;
+    const x = localX(s.u), front = localX(s.front), erase = localX(s.erase);
+
+    haze.material.uniforms.gain.value = s.haze * L.haze;
+    haze.material.uniforms.time.value = t;
+    haze.material.uniforms.headX.value = clamp(x, -9, 9);
+    haze.material.uniforms.capH.value = H;
+
+    // the flash itself: a lamp riding the leading edge
+    const R = 2.4 * Math.max(0.3, L.sweepWidth), gain = L.sweepIntensity / 100;
+    const lead = Math.min(x, front - 0.4);
+    head.distance = under.distance = R; head.decay = under.decay = 2.2;
+    head.position.set(lead, H * 0.75, 1.3); under.position.set(lead - 0.35, -H * 0.2, 1.1);
+    head.intensity = 9 * gain * s.head; under.intensity = 4 * gain * s.head;
+
+    // its wake: lamps that come on as the flash passes and go out as it leaves
+    lamps.forEach((l, i) => {
       const upper = i < 5, n = upper ? 5 : 4, j = upper ? i : i - 5;
-      const lx = -W / 2 + W * (j + 0.5) / n, ly = upper ? top : bottom;
-      const reachT = Math.sqrt(Math.max(0.1, RT * RT - ZT * ZT - (Math.abs(ly) - H / 2) ** 2));
-      const onAt = lx + Math.max(0, reachT - reach);
-      const w = passed || (t >= tl.sweepStart ? ramp(onAt - 0.2, onAt + 1.4, x) : 0);
-      l.distance = RT; l.position.set(lx + (upper ? -0.5 : 0.5), ly, ZT);
-      l.intensity = (upper ? 13 : 11) * L.holdIntensity * w * (t >= tl.titleScene ? 1 : 0);
+      const lx = -W / 2 + W * (j + 0.5) / n;
+      const on = s.front < 0 ? 0 : ramp(lx - 0.1, lx + 0.7, front);
+      const off = s.erase < 0 ? 0 : ramp(lx - 0.7, lx + 0.7, erase);
+      l.distance = 2.6; l.decay = 1.4;
+      l.position.set(lx + (upper ? -0.15 : 0.15), upper ? H + 0.35 : -0.35, 1.15);
+      l.intensity = (upper ? 1.75 : 1.45) * L.holdIntensity * gain * on * (1 - off);
     });
-    return {
-      u, sweeping, fade,
-      headWorld: new THREE.Vector3(x, H * 0.04, 0.05).add(TITLE_ORIGIN),
-    };
   }
 
-  return {
-    root, text, rig, metrics, build, applyConfig, update,
-    camFit: () => ({ width: 10, frac: 0.76, height: metrics.height, y: TITLE_ORIGIN.y, z: TITLE_ORIGIN.z }),
-  };
+  return { root, rig, haze, lines, info, build, applyConfig, update, localX,
+    widths: () => [info[0].frac, info[1].frac] };
 }

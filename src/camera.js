@@ -2,24 +2,26 @@
 import * as THREE from 'three';
 import { clamp, lerp, ramp, easeInOut, easeOut, wobble, pulse } from './math.js';
 import { characterState } from './animation.js';
+import { TITLE_ORIGIN, VIEW_H, VIEW_W } from './title.js';
+import { TEXT_U } from './lightshow.js';
 
 const v = (a, b, t) => a.map((x, i) => lerp(x, b[i], t));
 const add = (a, b) => a.map((x, i) => x + b[i]);
 
-export function cameraState(t, tl, cfg, aspect, titleWidthFrac) {
+export function cameraState(t, tl, cfg, aspect) {
   const shot = tl.shotAt(t);
   const u = clamp((t - shot.start) / (shot.end - shot.start));
   const M = cfg.character.position, S = cfg.slotMachine.position;
   const push = cfg.camera.pushIn, shake = cfg.camera.shake;
   let pos, tgt, fov = 34, roll = 0, focus = null, aperture = 0, title = false;
 
-  if (shot.id <= 2) {               // medium-wide, slightly low, slow drift
+  if (shot.id <= 2) {               // medium shot: him, with room to his right
     const e = easeInOut(u) * push;
-    pos = v([0.9, 0.8, 9.1], [0.45, 0.85, 8.4], e); tgt = v([0.55, 1.17, -1.0], [0.35, 1.15, -1.0], e);
-    focus = M; aperture = 0.9;
+    pos = add(M, v([1.35, 1.05, 5.5], [1.2, 1.1, 5.0], e)); tgt = add(M, v([0.95, 1.1, 0], [0.85, 1.14, 0], e));
+    focus = M; aperture = 1.0;
   } else if (shot.id === 3) {       // push in on the reaction
     const e = easeOut(u) * push;
-    pos = add(M, v([1.5, 1.22, 4.7], [1.15, 1.3, 3.75], e)); tgt = add(M, v([0.42, 1.18, 0], [0.3, 1.34, 0], e));
+    pos = add(M, v([1.25, 1.25, 4.1], [0.95, 1.36, 3.25], e)); tgt = add(M, v([0.45, 1.25, 0], [0.3, 1.4, 0], e));
     pos[0] += wobble(t * 0.4, 3) * 0.008 * shake;
     focus = M; aperture = 1.3;
   } else if (shot.id === 4) {       // orbit + dolly: the cube stays still, the camera moves
@@ -36,23 +38,21 @@ export function cameraState(t, tl, cfg, aspect, titleWidthFrac) {
     const tau = t - tl.sprintStart;
     const lag = characterState(Math.max(tl.sprintStart, t - 0.11), tl, cfg).runX;
     const lead = Math.min(lag, 11);
-    const k = ramp(0, 0.35, tau);
+    const k = ramp(0, 0.3, tau);
     pos = add(M, [1.05 + lead * 0.72, lerp(0.5, 0.75, k), lerp(3.55, 6.2, k)]);
     tgt = add(M, [0.55 + lead * 0.9, lerp(0.9, 1.0, k), 0]);
     fov = lerp(36, 54, k); roll = -0.07 * k;
     const sh = shake * (0.035 * k + 0.09 * pulse(t, tl.sprintStart, 0.02, 0.12));
     pos[0] += wobble(t * 2.1, 1) * sh; pos[1] += wobble(t * 2.4, 5) * sh;
     tgt[1] += wobble(t * 2.2, 9) * sh * 0.6;
-  } else {                          // title: centred, subtle push-in
+  } else {                          // lettering: locked off, barely pushing in
     title = true;
-    const e = clamp((t - tl.titleScene) / (tl.duration - tl.titleScene));
+    const e = clamp((t - shot.start) / (shot.end - shot.start));
     fov = 30;
     const vt = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
-    const dist = titleWidthFrac.width / (2 * vt * aspect * titleWidthFrac.frac);
-    const d = Math.max(dist, titleWidthFrac.height / (2 * vt * 0.6)) * (1.045 - 0.075 * easeOut(e) * push);
-    pos = [0, titleWidthFrac.y, titleWidthFrac.z + d]; tgt = [0, titleWidthFrac.y, titleWidthFrac.z];
-    const hit = shake * 0.02 * pulse(t, tl.sweepEnd + 0.2, 0.02, 0.2);
-    pos[0] += wobble(t * 2, 2) * hit; pos[1] += wobble(t * 2, 4) * hit;
+    const d = VIEW_H / (2 * vt) * Math.max(1, (16 / 9) / aspect * 0.8) * (1.015 - 0.03 * e * push);
+    const cx = TITLE_ORIGIN.x + (0.5 - TEXT_U) * VIEW_W, cy = TITLE_ORIGIN.y + 0.145 * VIEW_H;
+    pos = [cx, cy, TITLE_ORIGIN.z + d]; tgt = [cx, cy, TITLE_ORIGIN.z];
   }
   if (!title) {
     // keep the 16:9 horizontal framing on narrower windows

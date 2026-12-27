@@ -8,23 +8,25 @@ const color = (path, label) => ({ path, label, type: 'color' });
 const check = (path, label) => ({ path, label, type: 'check' });
 const select = (path, label, options) => ({ path, label, type: 'select', options });
 const vec = (path, label, min, max) => ['X', 'Y', 'Z'].map((a, i) => num(`${path}.${i}`, `${label} ${a}`, min, max));
-const FONTS = [['bodoni', 'Bodoni Moda'], ['cinzel', 'Cinzel'], ['playfair', 'Intro Serif'], ['bebas', 'Bebas Neue'], ['montserrat', 'Montserrat']];
+const FONTS = [['bebas', 'Bebas Neue'], ['montserrat', 'Montserrat'], ['bodoni', 'Bodoni Moda'], ['cinzel', 'Cinzel'], ['playfair', 'Intro Serif']];
 
 const SECTIONS = [
-  ['Branding', [text('branding.studioName', 'Studio name'), text('branding.gameTitle', 'Game title'), text('branding.subtitle', 'Subtitle'),
-    select('branding.font', 'Title font', FONTS), select('branding.subtitleFont', 'Subtitle font', FONTS),
-    { type: 'file', id: 'font', label: 'Own title font (.ttf/.otf)', accept: '.ttf,.otf' },
-    range('branding.fontSize', 'Text scale', 0.5, 1.2), range('branding.letterSpacing', 'Letter spacing', 0, 0.4, 0.01),
-    color('branding.textColor', 'Title colour'), color('branding.subtitleColor', 'Subtitle colour'),
+  ['Text', [text('branding.gameTitle', 'First text'), text('branding.subtitle', 'Second text'),
+    select('branding.font', 'First font', FONTS), select('branding.subtitleFont', 'Second font', FONTS),
+    { type: 'file', id: 'font', label: 'Own font for first (.ttf/.otf)', accept: '.ttf,.otf' },
+    range('branding.fontSize', 'Text scale', 0.5, 1.3), range('branding.letterSpacing', 'Letter spacing', 0, 0.4, 0.01),
+    color('branding.textColor', 'First colour'), color('branding.subtitleColor', 'Second colour'),
     range('branding.metalness', 'Metalness', 0, 1, 0.01), range('branding.roughness', 'Roughness', 0.08, 0.9, 0.01)]],
-  ['Timeline (seconds)', [num('timing.introDuration', 'Intro duration', 8, 40), num('timing.characterReveal', 'Character reveal', 0, 30),
-    num('timing.surpriseStart', 'Surprise', 0, 30), num('timing.machineReveal', 'Machine reveal', 0, 30), num('timing.sprintPrep', 'Sprint anticipation', 0, 30),
-    num('timing.sprintStart', 'Sprint start', 0, 30), num('timing.titleScene', 'Title scene', 0, 35), num('timing.lightSweepStart', 'Light sweep start', 0, 35),
-    num('timing.lightSweepDuration', 'Sweep duration', 0.5, 10), num('timing.titleHoldEnd', 'Title hold ends', 0, 39)]],
-  ['Lighting', [color('lighting.sweepColor', 'Light colour'), range('lighting.sweepIntensity', 'Sweep intensity', 10, 300, 5),
-    range('lighting.sweepSpeed', 'Sweep speed', 0.4, 2.5), range('lighting.sweepWidth', 'Sweep width', 0.7, 3),
-    range('lighting.holdIntensity', 'Final hold light', 0.2, 2.5), range('lighting.bloomIntensity', 'Bloom', 0, 2.5),
-    range('lighting.lensFlare', 'Lens flare', 0, 2), range('lighting.exposure', 'Exposure', 0.4, 2),
+  ['Timeline (seconds)', [num('timing.introDuration', 'Intro duration', 8, 40), num('timing.characterReveal', 'Cut to character', 0, 30),
+    num('timing.surpriseStart', 'He notices', 0, 30), num('timing.machineReveal', 'Cut to machine', 0, 30), num('timing.sprintPrep', 'Sprint anticipation', 0, 30),
+    num('timing.sprintStart', 'Sprint start', 0, 30), num('timing.firstLight', 'First passes', 0, 35), num('timing.firstReveal', 'First reveal', 0, 35),
+    num('timing.firstExit', 'First speeds off', 0, 38), num('timing.secondLight', 'Second passes', 0, 38), num('timing.secondReveal', 'Second reveal', 0, 38),
+    num('timing.secondExit', 'Second speeds off', 0, 39)]],
+  ['Lighting', [color('lighting.sweepColor', 'Light colour'), color('lighting.streakColor', 'Streak colour'), color('lighting.streakColor2', 'Streak edge'),
+    range('lighting.sweepIntensity', 'Flash intensity', 10, 300, 5),
+    range('lighting.sweepSpeed', 'Flash speed', 0.4, 2.5), range('lighting.sweepWidth', 'Flash width', 0.7, 3),
+    range('lighting.holdIntensity', 'Hold light', 0.2, 2.5), range('lighting.haze', 'Smoke', 0, 2), range('lighting.reflection', 'Floor reflection', 0, 2),
+    range('lighting.bloomIntensity', 'Bloom', 0, 2.5), range('lighting.lensFlare', 'Streak and flare', 0, 2), range('lighting.exposure', 'Exposure', 0.4, 2),
     range('lighting.stageIntensity', 'Stage lights', 0.2, 2), color('lighting.rimColor', 'Rim colour')]],
   ['Character', [range('character.scale', 'Scale', 0.6, 1.6), ...vec('character.position', 'Position', -15, 15),
     range('character.sprintSpeed', 'Sprint speed', 8, 60, 1), range('character.surpriseIntensity', 'Surprise intensity', 0, 1.8),
@@ -128,7 +130,7 @@ export function createUI(root, api) {
     editor = on;
     document.body.classList.toggle('editing', on);
     if (on && api.playback.state === 'playing') api.playback.pause();
-    if (on && api.playback.state === 'idle') api.playback.seek(api.timeline().sweepEnd + 0.6);
+    if (on && api.playback.state === 'idle') api.playback.seek(api.timeline().reveal1 + 1.5);
     if (!on && api.playback.state === 'paused') api.playback.reset();
     api.layout(on && innerWidth > 700 ? innerWidth - PANEL : innerWidth, innerHeight);
     refresh();

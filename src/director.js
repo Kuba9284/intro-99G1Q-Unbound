@@ -5,7 +5,7 @@ import { cameraState, applyCamera } from './camera.js';
 import { createIntroScene } from './scene.js';
 import { createEffects } from './effects.js';
 import { createPost } from './post.js';
-import { clamp, ramp, pulse } from './math.js';
+import { clamp, ramp } from './math.js';
 
 export function createDirector(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -16,15 +16,15 @@ export function createDirector(canvas) {
   intro.refreshEnv();
   const post = createPost(renderer);
   const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 200);
-  const flare = new THREE.Vector4(), v = new THREE.Vector3();
+  const flare = new THREE.Vector4(), streak = new THREE.Vector4(), glint = new THREE.Vector4(), v = new THREE.Vector3();
 
   function setup(t, tl, cfg) {
-    const sweep = intro.update(t, tl, cfg);
+    const show = intro.update(t, tl, cfg);
     effects.update(t, tl, cfg);
     const man = applyCharacter(intro.man, t, tl, cfg);
-    const cam = cameraState(t, tl, cfg, camera.aspect, intro.title.camFit());
+    const cam = cameraState(t, tl, cfg, camera.aspect);
     applyCamera(camera, cam); camera.updateMatrixWorld();
-    return { sweep, man, cam };
+    return { show, man, cam };
   }
   const project = p => { v.copy(p).project(camera); return [v.x * 0.5 + 0.5, v.y * 0.5 + 0.5]; };
 
@@ -40,37 +40,38 @@ export function createDirector(canvas) {
     };
     // look parameters depend on the state at exactly t
     frame = setup(t, tl, cfg);
-    const { cam, sweep, man } = frame;
+    const { cam, show, man } = frame;
 
     let strength = 0, tail = 0, fxy = [0.5, 0.5], flash = 0;
+    const look = { floor: 0, wash: 0, reflect: 0, horizon: 0 };
+    streak.set(0, 0, 0, 0); glint.set(0, 0, 0, 0);
     if (shot.id === 6) {
-      const tau = t - tl.sprintStart, leave = ramp(tl.titleScene - 0.4, tl.titleScene - 0.2, t);
+      const tau = t - tl.sprintStart, leave = ramp(tl.lightStart - 0.22, tl.lightStart, t);
       const [x, y] = project(v.set(man.x, cfg.character.position[1] + 1.3 * cfg.character.scale, cfg.character.position[2]));
-      fxy = [clamp(x, -0.1, 0.92) * (1 - leave) + 0.5 * leave, clamp(y, 0, 1) * (1 - leave) + 0.5 * leave];
-      strength = (0.25 * ramp(0.05, 0.3, tau) + 0.35 * ramp(0.45, 0.6, tau) + 0.8 * ramp(0.75, 0.95, tau)) * (1 - ramp(tl.titleScene - 0.12, tl.titleScene - 0.01, t));
-      tail = 0.3 * ramp(0.1, 0.6, tau);
-      flash = 0.3 * pulse(t, tl.titleScene - 0.2, 0.025, 0.04) * (1 - ramp(tl.titleScene - 0.08, tl.titleScene - 0.01, t));
-    } else if (cam.title && sweep.sweeping) {
-      fxy = project(sweep.headWorld);
-      strength = 0.4 * ramp(0, 0.04, sweep.u) * (1 - ramp(0.86, 1, sweep.u));
-      tail = 0.35;
-    } else if (cam.title && t >= tl.sweepEnd) {
-      // the sting: one restrained glint under the title
-      fxy = project(v.copy(intro.title.root.position).setY(intro.title.root.position.y - intro.title.metrics.height / 2 - 0.25));
-      strength = 0.16 * pulse(t, tl.sweepEnd + 0.2, 0.12, 0.8);
-      tail = 0.02;
+      fxy = [clamp(x, -0.1, 0.92) * (1 - leave) - 0.05 * leave, clamp(y, 0, 1) * (1 - leave) + 0.35 * leave];
+      strength = 0.25 * ramp(0.05, 0.25, tau) + 0.35 * ramp(0.3, 0.42, tau) + 0.9 * ramp(0.52, 0.72, tau);
+      tail = 0.3 * ramp(0.1, 0.5, tau);
+      flash = 0.3 * ramp(tl.lightStart - 0.1, tl.lightStart, t);
+    } else if (cam.title) {
+      // the streak runs along the foot of the lettering; positions come from the real camera
+      const o = intro.title.root.position, info = intro.title.info[show.which];
+      const [, base] = project(v.set(o.x, o.y - 0.14, o.z));
+      const [core] = project(v.set(o.x + intro.title.localX(show.u), o.y, o.z));
+      streak.set(core, base, show.streak * L.lensFlare, show.red);
+      look.floor = show.floor * L.lensFlare; look.wash = show.wash * L.lensFlare;
+      look.reflect = 0.3 * L.reflection; look.horizon = base;
+      const top = o.y + info.cap;
+      const [g1, gy] = project(v.set(o.x - info.width * 0.46, top, o.z)), [g2] = project(v.set(o.x + info.width * 0.27, top, o.z));
+      glint.set(g1, g2, gy, show.glint * 0.8 * L.lensFlare);
     }
     flare.set(fxy[0], fxy[1], strength * L.lensFlare, tail);
 
-    // the impact collapses to black just before the title scene
-    const fadeOut = (1 - ramp(tl.titleHoldEnd, tl.duration - 0.15, t))
-      * (shot.id === 6 ? 1 - ramp(tl.titleScene - 0.1, tl.titleScene - 0.01, t) : 1);
-    const fadeIn = t < tl.characterReveal ? 0 : 1;
     post.render(intro.scene, blur, draw, {
-      focus: cam.focusDist, aperture: fx.depthOfField ? cam.aperture : 0,
-      bloom: L.bloomIntensity * (cam.title ? 0.22 : 0.55), threshold: cam.title ? 1.35 : 0.85, exposure: L.exposure,
-      fade: fadeIn * fadeOut, flash: flash * L.lensFlare,
-      flare, flareColor: L.sweepColor, vignette: 0.55 * fx.vignette, grain: fx.grain, time: t,
+      ...look, streak, glint, focus: cam.focusDist, aperture: fx.depthOfField ? cam.aperture : 0,
+      bloom: L.bloomIntensity * (cam.title ? 0.16 : 0.55), threshold: cam.title ? 1.0 : 0.85, exposure: L.exposure,
+      fade: t < tl.characterReveal || t >= tl.outro ? 0 : 1, flash: flash * L.lensFlare,
+      flare, flareColor: L.sweepColor, color1: L.streakColor, color2: L.streakColor2,
+      vignette: (cam.title ? 0.25 : 0.55) * fx.vignette, grain: fx.grain, time: t,
     });
   }
 
@@ -85,7 +86,7 @@ export function createDirector(canvas) {
     },
     /** compile every shader variant up front so nothing stalls mid-shot */
     warmup(tl, cfg) {
-      for (const t of [tl.characterReveal + 0.5, tl.machineReveal + 0.2, tl.sprintStart + 0.6, tl.sweepStart + tl.sweepDuration * 0.4, tl.sweepEnd + 0.3]) renderAt(t, tl, cfg);
+      for (const t of [tl.characterReveal + 0.5, tl.machineReveal + 0.2, tl.sprintStart + 0.5, tl.reveal1 + 0.2, tl.reveal1 + 2]) renderAt(t, tl, cfg);
     },
   };
 }

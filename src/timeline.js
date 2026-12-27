@@ -1,21 +1,28 @@
-// CinematicTimeline: one source of truth. Shots and audio cues are derived from config.timing.
+// CinematicTimeline: one source of truth. Shots, light moves and audio cues are derived from config.timing.
 export function buildTimeline(cfg) {
   const T = cfg.timing, G = 0.2;
+  const after = (v, prev, gap = G) => Math.max(prev + gap, v);
   const characterReveal = Math.max(0, T.characterReveal);
-  const surpriseStart = Math.max(characterReveal + G, T.surpriseStart);
-  const machineReveal = Math.max(surpriseStart + G, T.machineReveal);
-  const sprintPrep = Math.max(machineReveal + G, T.sprintPrep);
-  const sprintStart = Math.max(sprintPrep + G, T.sprintStart);
-  const titleScene = Math.max(sprintStart + 0.8, T.titleScene);
-  const sweepStart = Math.max(titleScene, T.lightSweepStart);
-  const sweepDuration = Math.max(0.3, T.lightSweepDuration) / Math.max(0.1, cfg.lighting.sweepSpeed);
-  const sweepEnd = sweepStart + sweepDuration;
-  const titleHoldEnd = Math.max(sweepEnd + G, T.titleHoldEnd);
-  const duration = Math.max(titleHoldEnd + 0.3, T.introDuration);
-  const m = { characterReveal, surpriseStart, machineReveal, sprintPrep, sprintStart, titleScene, sweepStart, sweepDuration, sweepEnd, titleHoldEnd, duration };
-  const starts = [0, characterReveal, surpriseStart, machineReveal, sprintPrep, sprintStart, titleScene, sweepEnd, titleHoldEnd];
-  const names = ['Black', 'Character reveal', 'Surprise', 'Machine reveal', 'Sprint anticipation', 'Extreme sprint', 'Light sweep', 'Title hold', 'Ending'];
-  const shots = starts.map((start, i) => ({ id: i + 1, name: names[i], start, end: i === 8 ? duration : starts[i + 1] }));
+  const surpriseStart = after(T.surpriseStart, characterReveal);
+  const machineReveal = after(T.machineReveal, surpriseStart);
+  const sprintPrep = after(T.sprintPrep, machineReveal);
+  const sprintStart = after(T.sprintStart, sprintPrep);
+  const lightStart = after(T.firstLight, sprintStart, 0.4);
+  const reveal1 = after(T.firstReveal, lightStart, 0.6);
+  const exit1 = after(T.firstExit, reveal1, 1.2);
+  const hasSecond = cfg.branding.subtitle.trim().length > 0;
+  const second = hasSecond ? after(T.secondLight, exit1, 0.3) : null;
+  const reveal2 = hasSecond ? after(T.secondReveal, second, 0.5) : null;
+  const exit2 = hasSecond ? after(T.secondExit, reveal2, 1.2) : null;
+  const outro = (hasSecond ? exit2 : exit1) + 0.45;
+  const duration = hasSecond ? Math.max(outro + 0.3, T.introDuration) : outro + 2.1;
+  const list = [
+    ['Black', 0], ['Character', characterReveal], ['Surprise', surpriseStart], ['Machine', machineReveal],
+    ['Sprint anticipation', sprintPrep], ['Extreme sprint', sprintStart], ['First light passes', lightStart], ['First text', reveal1],
+    ...(hasSecond ? [['Second light passes', second], ['Second text', reveal2]] : []), ['Ending', outro],
+  ];
+  const shots = list.map(([name, start], i) => ({ id: i + 1, name, start, end: i + 1 < list.length ? list[i + 1][1] : duration }));
   const shotAt = t => { let s = shots[0]; for (const x of shots) if (t >= x.start - 1e-9) s = x; return s; };
-  return { ...m, shots, shotAt };
+  return { characterReveal, surpriseStart, machineReveal, sprintPrep, sprintStart, lightStart, reveal1, exit1,
+    hasSecond, second, reveal2, exit2, outro, duration, shots, shotAt };
 }

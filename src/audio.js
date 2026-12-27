@@ -1,6 +1,7 @@
 // CinematicAudioController: the whole soundtrack is synthesised into one buffer against the same
 // timeline as the picture, so pause/seek/replay stay sample-accurate and deterministic.
 import { rng } from './math.js';
+import { passWindows } from './lightshow.js';
 
 export async function renderSoundtrack(tl, cfg) {
   const sr = 44100;
@@ -17,7 +18,7 @@ export async function renderSoundtrack(tl, cfg) {
   duck.gain.linearRampToValueAtTime(0.03, tl.sprintStart - 0.17);
   duck.gain.setValueAtTime(0.03, tl.sprintStart - 0.02);
   duck.gain.linearRampToValueAtTime(1, tl.sprintStart);
-  master.gain.setValueAtTime(0.8, tl.titleHoldEnd);
+  master.gain.setValueAtTime(0.8, tl.duration - 0.5);
   master.gain.linearRampToValueAtTime(0.0001, tl.duration);
 
   const ir = ctx.createBuffer(2, sr * 2.6, sr);
@@ -71,61 +72,85 @@ export async function renderSoundtrack(tl, cfg) {
     gain: [[t, 0.001], [t + len * 0.55, level], [t + len, 0.001]], pan: pan && [[t, pan[0]], [t + len, pan[1]]],
   });
 
-  const A = tl.characterReveal, S = tl.surpriseStart, M = tl.machineReveal, P = tl.sprintPrep, G = tl.sprintStart, T = tl.titleScene, W = tl.sweepStart, E = tl.sweepEnd;
-  const rumbleAt = Math.max(0.02, A - 0.8), toneAt = Math.max(0.05, A - 0.35);
+  const A = tl.characterReveal, S = tl.surpriseStart, M = tl.machineReveal, P = tl.sprintPrep, G = tl.sprintStart, F = tl.lightStart;
 
-  // 01-02 rumble and atmosphere
-  noise(bus.rumble, { src: brown, type: 'lowpass', freq: [[rumbleAt, 70], [S, 130]], gain: [[rumbleAt, 0.001], [A + 0.2, 0.9], [S, 0.45], [M, 0.18], [P, 0.001]] });
-  tone(bus.rumble, { freq: [[rumbleAt, 36], [S, 41]], gain: [[rumbleAt, 0.001], [A + 0.4, 0.22], [S, 0.14], [M, 0.001]] });
-  [110, 164.81, 220.6].forEach((f, i) => tone(bus.tension, { type: 'sawtooth', detune: (i - 1) * 7,
-    freq: [[toneAt, f * 0.97], [S, f]], lp: [[toneAt, 180], [S, 1100]], gain: [[toneAt, 0.001], [S - 0.5, 0.05], [S + 0.1, 0.001]] }));
+  // 01 black: a low swell with a few held notes, as the opening of the original does
+  noise(bus.rumble, { src: brown, type: 'lowpass', freq: [[0.05, 90], [A, 260]], gain: [[0.05, 0.001], [A - 0.6, 0.22], [A - 0.1, 0.5], [A + 0.5, 0.3], [M, 0.12], [P, 0.001]] });
+  [[174.6, 0.05], [320, 0.02], [158, 0.05], [349.2, 0.024], [302, 0.012]].forEach(([f, v], i) => tone(bus.rumble, { detune: i * 3 - 6,
+    freq: [[0.08, f * 0.99], [A, f]], pan: [[0.08, (i - 2) * 0.3], [A, (2 - i) * 0.2]],
+    gain: [[0.08, 0.001], [A - 0.5 + i * 0.05, v], [A, v * 1.3], [A + 0.9, 0.001]] }));
+
+  // 02 him: a soft arrival
   hit(bus.impacts, A, { from: 80, to: 45, len: 0.7, level: 0.3, click: 0.08 });
+  tone(bus.rumble, { freq: [[A, 41], [S, 38]], gain: [[A, 0.001], [A + 0.15, 0.16], [M, 0.001]] });
+  tone(bus.rumble, { type: 'triangle', freq: [[A, 82], [S, 76]], gain: [[A, 0.001], [A + 0.15, 0.06], [M, 0.001]] });
 
-  tone(bus.rumble, { type: 'triangle', freq: [[rumbleAt, 72], [S, 82]], gain: [[rumbleAt, 0.001], [A, 0.09], [S, 0.05], [M, 0.001]] });
-
-  // 03 surprise: rise, accent, anticipation
+  // 03 he notices: rise, accent, two heartbeats
   tone(bus.tension, { type: 'triangle', freq: [[S + 0.1, 330], [S + 0.45, 587]], gain: [[S + 0.1, 0.001], [S + 0.43, 0.11], [S + 0.47, 0.001]] });
   [587.33, 622.25, 880].forEach(f => tone(bus.tension, { type: 'sawtooth', freq: [[S + 0.45, f], [S + 0.9, f * 0.985]],
-    lp: [[S + 0.45, 5200], [S + 0.9, 700]], gain: [[S + 0.45, 0.001], [S + 0.462, 0.11], [S + 1.0, 0.001]] }));
-  hit(bus.impacts, S + 0.45, { from: 170, to: 60, len: 0.45, level: 0.45 });
-  for (const d of [0.8, 0.98]) hit(bus.impacts, S + d, { from: 70, to: 40, len: 0.22, level: 0.4, click: 0.03 });
+    lp: [[S + 0.45, 5200], [S + 0.9, 700]], gain: [[S + 0.45, 0.001], [S + 0.462, 0.1], [S + 1.0, 0.001]] }));
+  hit(bus.impacts, S + 0.45, { from: 170, to: 60, len: 0.45, level: 0.42 });
+  for (const d of [0.8, 0.98]) hit(bus.impacts, S + d, { from: 70, to: 40, len: 0.22, level: 0.38, click: 0.03 });
 
-  // 04 machine: whoosh, metal, energy
-  whoosh(bus.whoosh, M + 0.1, 0.6, 0.5, 300, 3200, [0.6, -0.4]);
-  [1, 2.76, 5.40, 8.93].forEach((r, i) => tone(bus.impacts, { freq: [[M + 0.5, 196 * r], [M + 2, 196 * r * 0.998]],
-    gain: [[M + 0.5, 0.001], [M + 0.506, 0.2 / (i + 1)], [M + 2.0 - i * 0.28, 0.001]] }));
-  hit(bus.impacts, M + 0.5, { from: 95, to: 36, len: 1.0, level: 0.65 });
-  noise(bus.tension, { freq: [[M + 1.1, 400], [P, 3800]], q: 2.5, gain: [[M + 1.1, 0.001], [P - 0.05, 0.28], [P + 0.03, 0.001]] });
-  tone(bus.tension, { type: 'sawtooth', freq: [[M + 1.1, 98], [P, 392]], lp: [[M + 1.1, 300], [P, 2600]], gain: [[M + 1.1, 0.001], [P - 0.05, 0.09], [P + 0.03, 0.001]] });
+  // 04 the cube: whoosh, struck metal, rising energy
+  whoosh(bus.whoosh, M - 0.15, 0.45, 0.45, 300, 3200, [0.6, -0.4]);
+  [1, 2.76, 5.40, 8.93].forEach((r, i) => tone(bus.impacts, { freq: [[M + 0.12, 196 * r], [M + 1.5, 196 * r * 0.998]],
+    gain: [[M + 0.12, 0.001], [M + 0.126, 0.2 / (i + 1)], [M + 1.6 - i * 0.24, 0.001]] }));
+  hit(bus.impacts, M + 0.12, { from: 95, to: 36, len: 1.0, level: 0.6 });
+  noise(bus.tension, { freq: [[M + 0.5, 400], [P, 3800]], q: 2.5, gain: [[M + 0.5, 0.001], [P - 0.04, 0.24], [P + 0.02, 0.001]] });
+  tone(bus.tension, { type: 'sawtooth', freq: [[M + 0.5, 98], [P, 392]], lp: [[M + 0.5, 300], [P, 2600]], gain: [[M + 0.5, 0.001], [P - 0.04, 0.08], [P + 0.02, 0.001]] });
 
-  // 05 anticipation
-  hit(bus.impacts, P + 0.1, { from: 75, to: 30, len: 0.8, level: 0.7, click: 0.1 });
-  noise(bus.tension, { freq: [[P + 0.4, 250], [G - 0.2, 2200]], q: 3, gain: [[P + 0.4, 0.001], [G - 0.22, 0.22], [G - 0.19, 0.001]] });
-  tone(bus.tension, { freq: [[P + 0.4, 220], [G - 0.2, 880]], gain: [[P + 0.4, 0.001], [G - 0.22, 0.09], [G - 0.19, 0.001]] });
+  // 05 he sets himself
+  hit(bus.impacts, P + 0.03, { from: 75, to: 30, len: 0.45, level: 0.65, click: 0.1 });
+  noise(bus.tension, { freq: [[P + 0.05, 250], [G - 0.2, 2200]], q: 3, gain: [[P + 0.05, 0.001], [G - 0.22, 0.2], [G - 0.19, 0.001]] });
+  tone(bus.tension, { freq: [[P + 0.05, 220], [G - 0.2, 880]], gain: [[P + 0.05, 0.001], [G - 0.22, 0.08], [G - 0.19, 0.001]] });
 
-  // 06 sprint
-  tone(bus.whoosh, { type: 'sawtooth', freq: [[G, 55], [G + 0.45, 330], [T - 0.2, 520]], lp: [[G, 250], [G + 0.6, 3200]], gain: [[G, 0.001], [G + 0.06, 0.2], [T - 0.2, 0.12], [T, 0.001]] });
-  hit(bus.impacts, G, { from: 130, to: 40, len: 0.5, level: 0.55, click: 0.4 });
-  whoosh(bus.whoosh, G + 0.2, 0.75, 0.85, 350, 5200, [-0.9, 0.9]);
-  [1, 1.5, 2.01].forEach(r => tone(bus.tension, { type: 'triangle', freq: [[G + 0.6, 300 * r], [T - 0.2, 1400 * r]], gain: [[G + 0.6, 0.001], [T - 0.22, 0.07], [T - 0.19, 0.001]] }));
-  hit(bus.impacts, T - 0.2, { from: 90, to: 28, len: 2.0, level: 1.0, click: 0.6 });
-  noise(bus.impacts, { type: 'lowpass', freq: [[T - 0.2, 7000], [T + 0.5, 180]], gain: [[T - 0.2, 0.001], [T - 0.188, 0.6], [T + 0.7, 0.001]] });
+  // 06 the run, building straight into the first pass of light
+  tone(bus.whoosh, { type: 'sawtooth', freq: [[G, 55], [G + 0.3, 330], [F, 520]], lp: [[G, 250], [G + 0.4, 3200]], gain: [[G, 0.001], [G + 0.05, 0.18], [F - 0.05, 0.13], [F + 0.08, 0.001]] });
+  hit(bus.impacts, G, { from: 130, to: 40, len: 0.4, level: 0.5, click: 0.4 });
+  whoosh(bus.whoosh, G + 0.1, F - G, 0.8, 350, 5200, [-0.9, 0.9]);
 
-  // 07 the light: a shimmer that travels with it, left to right
-  const mid = W + tl.sweepDuration * 0.45, pan = [[W, -0.9], [E, 0.9]];
-  noise(bus.sweep, { freq: [[W, 2200], [mid, 5200], [E, 3400]], q: 3, gain: [[W, 0.001], [mid, 0.2], [E + 0.2, 0.001]], pan });
-  [1174.66, 1760, 2349.3, 2637].forEach((f, i) => tone(bus.sweep, { freq: [[W, f], [E, f * 1.006]], pan,
-    gain: [[W + i * 0.12, 0.001], [mid + i * 0.15, 0.045], [E + 0.5, 0.001]] }));
-  whoosh(bus.sweep, W, tl.sweepDuration, 0.16, 200, 1400, [-0.8, 0.8]);
+  // 07 light passing behind the lettering: each one is a heavy, low swish across the speakers
+  const passes = (which, level) => passWindows(tl, which).forEach(([a, b], i) => {
+    const len = b - a;
+    whoosh(bus.sweep, a, len * 1.15, level * 0.5, 180, 2400 + i * 300, [-0.9, 0.9]);
+    noise(bus.sweep, { src: brown, type: 'lowpass', freq: [[a, 180], [a + len * 0.5, 520], [b, 150]], gain: [[a, 0.001], [a + len * 0.45, level], [b + 0.08, 0.001]], pan: [[a, -0.7], [b, 0.7]] });
+    tone(bus.impacts, { freq: [[a, 66], [b, 54]], gain: [[a, 0.001], [a + len * 0.4, level * 0.42], [b + 0.05, 0.001]] });
+    tone(bus.sweep, { type: 'triangle', freq: [[a, 174], [b, 288]], gain: [[a, 0.001], [a + len * 0.5, level * 0.07], [b, 0.001]], pan: [[a, -0.6], [b, 0.6]] });
+  });
 
-  // 08 logo sting: swells as the last letters light, peaks, then settles
-  const peak = E + 0.2, start = E - 0.45, tail = peak + 1.7;
-  [73.42, 110, 146.83, 185, 220, 329.63].forEach((f, i) => { for (const dt of [-6, 6]) tone(bus.sting, {
-    type: 'sawtooth', detune: dt, freq: [[start, f], [tail, f]], pan: [[start, dt / 14], [tail, dt / 14]],
-    lp: [[start, 220], [peak, 3400 - i * 120], [peak + 0.5, 1800], [tail, 350]],
-    gain: [[start, 0.001], [peak, 0.075], [peak + 0.5, 0.06], [tail, 0.004], [tail + 0.9, 0.001]] }); });
-  [587.33, 880, 1479.98].forEach((f, i) => tone(bus.sting, { freq: [[peak, f], [tail, f]], gain: [[peak, 0.001], [peak + 0.012, 0.09 / (i + 1)], [tail + 0.5, 0.001]] }));
-  hit(bus.sting, peak, { from: 80, to: 36.7, len: 2.2, level: 0.8, click: 0.35 });
+  // 08 the reveal and the hold: an airy hit, then a soft chord that carries until the light leaves
+  const hold = (t, end, notes) => {
+    whoosh(bus.sweep, t - 0.06, 0.45, 0.16, 500, 6500, [-0.8, 0.5]);
+    hit(bus.sting, t + 0.03, { from: 90, to: 38, len: 1.1, level: 0.2, click: 0.1 });
+    notes.forEach(([f, v], i) => { for (const dt of [-5, 5]) tone(bus.sting, { type: i < 3 ? 'triangle' : 'sine', detune: dt, freq: [[t, f], [end, f * 1.004]],
+      pan: [[t, dt / 16], [end, -dt / 16]], gain: [[t, 0.001], [t + 0.18 + i * 0.05, v * 2], [t + 1.6, v * 1.25], [end - 1, v * 1.15], [end - 0.15, v * 2], [end + 0.35, 0.001]] }); });
+    [1046.5, 1568].forEach((f, i) => tone(bus.sting, { freq: [[t, f], [t + 1.8, f]], gain: [[t, 0.001], [t + 0.012, 0.022 / (i + 1)], [t + 1.8, 0.001]] }));
+    noise(bus.sweep, { freq: [[t, 5200], [end, 3200]], q: 1.2, gain: [[t, 0.001], [t + 0.3, 0.02], [end - 0.6, 0.012], [end, 0.035], [end + 0.2, 0.001]] });
+  };
+
+  // 09 the light speeds off and takes the lettering with it
+  const leave = 0.24 / Math.max(0.1, cfg.lighting.sweepSpeed);
+  const exit = (t, level) => {
+    whoosh(bus.whoosh, t - 0.16, leave + 0.36, level, 260, 6200, [-0.3, 0.95]);
+    hit(bus.impacts, t + leave * 0.45, { from: 120, to: 40, len: 0.55, level: level * 0.55, click: 0.3 });
+  };
+
+  passes(0, 0.75);
+  hold(tl.reveal1, tl.exit1, [[146.83, 0.04], [185, 0.028], [349.23, 0.02], [554.37, 0.014], [1108.7, 0.005]]);
+  exit(tl.exit1, 0.48);
+  let lastExit = tl.exit1;
+  if (tl.hasSecond) {
+    passes(1, 0.45);
+    hold(tl.reveal2, tl.exit2, [[146.83, 0.04], [220, 0.028], [293.66, 0.02], [440, 0.018], [466.16, 0.006]]);
+    exit(tl.exit2, 0.48);
+    lastExit = tl.exit2;
+  }
+
+  // 10 the tail: two quiet D/A chords ringing out in the dark
+  [[lastExit + 0.3, [293.66, 440, 146.83, 220], 0.028], [lastExit + 1.35, [329.63, 440, 146.83, 587.33], 0.018]].forEach(([t, notes, v]) =>
+    notes.forEach((f, i) => tone(bus.sting, { freq: [[t, f], [t + 1.4, f]], pan: [[t, (i - 1.5) * 0.25], [t + 1, (i - 1.5) * 0.25]],
+      gain: [[t, 0.001], [t + 0.04, v / (1 + i * 0.35)], [Math.min(tl.duration, t + 1.5), 0.001]] })));
 
   return ctx.startRendering();
 }

@@ -3,7 +3,7 @@ from fontTools.ttLib import TTFont
 from fontTools.merge import Merger
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 os.makedirs('assets/fonts', exist_ok=True)
-for fam, w in [('cinzel',700), ('playfair-display',700), ('bebas-neue',400), ('montserrat',800), ('bodoni-moda',700)]:
+for fam, w in [('cinzel',700), ('playfair-display',700), ('bebas-neue',400), ('montserrat',600), ('bodoni-moda',700)]:
     parts=[]
     for sub in ['latin','extra' if False else 'latin-ext']:
         src=f'node_modules/@fontsource/{fam}/files/{fam}-{sub}-{w}-normal.woff2'

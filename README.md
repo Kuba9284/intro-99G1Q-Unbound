@@ -5,10 +5,27 @@ A rendered preview with sound is in `preview/`.
 
 Keys: Space pause, Esc skip, R replay, E editor, F frame rate.
 
+## The sequence (20 seconds)
+
+| Time (s) | |
+| --- | --- |
+| 0.0 - 2.0 | black |
+| 2.0 | the character |
+| 2.9 | he notices something to his right |
+| 4.2 | cut to the cube slot machine |
+| 5.4 - 6.75 | he sets himself and sprints into a flash |
+| 6.75 - 8.35 | light passes behind the unlit first text |
+| 8.35 - 13.35 | the flash lights it, slows along the word and creeps |
+| 13.35 | the light speeds off and the text goes dark |
+| 13.6 - 17.5 | the same again for the second text |
+| 17.5 - 20 | speed off, black, sound tail |
+
+The pacing of the text half follows the reference intro it was modelled on. All footage, sound and lettering are original.
+
 ## Editing
 
 Press **Customize** (or E). Settings are saved in the browser and can be exported or imported as JSON.
-A custom title font (.ttf/.otf) or slot machine model (.glb, not Draco-compressed) lasts for that session only.
+A custom font for the first text (.ttf/.otf) or slot machine model (.glb, not Draco-compressed) lasts for that session only.
 To change the shipped defaults, edit `src/config.js` and rebuild.
 
 The character is a generated placeholder mannequin. Its scale, position, colours and movement settings are
@@ -24,12 +41,16 @@ CasinoIntro.play();   // also pause, resume, replay, skip, reset, seek(seconds)
 Inside an iframe, the parent receives `postMessage({type: 'casinointro:complete', skipped})`.
 Browsers only allow sound after a user gesture, so call `play()` from a click.
 
-## How the title reveal works
+## How the text reveal works
 
 The letters are extruded 3D meshes with no emissive, environment map or opacity animation, so without light
-they render as pure black. One point light (plus a smaller fill below) travels left to right. Nine fixed
-lamps along its path switch on behind it, which keeps the title lit during the hold. The flare and streak
-are a screen-space overlay on top; they do not reveal the letters.
+they render as pure black. Before the reveal, lit smoke behind them shows their outline. The reveal is a
+point light riding the leading edge of the flash; nine lamps switch on behind it and off again, left to
+right, as the light leaves. The streak, floor reflection and glints are a screen-space layer; they do not
+light the letters.
+
+Both texts, their fonts and colours, and every time in the table above can be changed in the editor.
+Leave the second text empty to play only the first.
 
 ## Build and test
 
@@ -53,7 +74,8 @@ python3 tools/fonts.py          # only to regenerate assets/fonts (needs fontToo
 | camera.js | CameraDirector |
 | mannequin.js, animation.js | CharacterController, surprise and sprint |
 | slotMachine.js | SlotMachineActor |
-| title.js | TitleReveal and LightSweep controllers |
+| title.js | the lettering, its lights and the smoke |
+| lightshow.js | where the travelling light is at any moment |
 | scene.js, director.js, effects.js, post.js | IntroScene, frame composition, effects |
 | audio.js | CinematicAudioController |
 | playback.js, ui.js | PlaybackController, CustomizationUI |

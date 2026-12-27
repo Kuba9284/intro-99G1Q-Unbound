@@ -66,9 +66,9 @@ export function createEffects(stage) {
       shaftMan.material.uniforms.gain.value = 0.045 * on * (1 - ramp(tl.sprintStart, tl.sprintStart + 0.2, t));
 
       col.set(cfg.lighting.sweepColor);
-      const tau = t - tl.sprintStart, running = tau > 0 && t < tl.titleScene;
+      const tau = t - tl.sprintStart, running = tau > 0 && t < tl.lightStart;
       const state = running ? characterState(t, tl, cfg) : null;
-      const boost = running ? 1 + 0.9 * ramp(0.45, 0.6, tau) + 3 * ramp(0.75, 0.95, tau) : 0;
+      const boost = running ? 1 + 0.9 * ramp(0.3, 0.42, tau) + 3 * ramp(0.52, 0.72, tau) : 0;
       const x0 = m[0], headX = running ? x0 + state.runX : x0;
       for (const r of ribbons) {
         r.m.visible = running;

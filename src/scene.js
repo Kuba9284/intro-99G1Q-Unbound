@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createMannequin } from './mannequin.js';
 import { createSlotMachine } from './slotMachine.js';
 import { createTitle } from './title.js';
+import { lightShow } from './lightshow.js';
 import { ramp, pulse } from './math.js';
 
 export function createIntroScene(renderer) {
@@ -66,7 +67,7 @@ export function createIntroScene(renderer) {
     /** light levels for time t */
     update(t, tl, cfg) {
       const on = ramp(tl.characterReveal, tl.characterReveal + 0.35, t);
-      const off = t < tl.titleScene ? 1 : 0;
+      const off = t < tl.lightStart ? 1 : 0;
       const I = cfg.lighting.stageIntensity * off;
       const m = cfg.character.position, s = cfg.slotMachine.position;
       const accent = 1 + 0.5 * pulse(t, tl.surpriseStart + 0.45, 0.04, 0.2) + 0.55 * pulse(t, tl.machineReveal + 0.5, 0.05, 0.35);
@@ -81,8 +82,10 @@ export function createIntroScene(renderer) {
       stage.traverse(o => { if (o.isMesh && o.material.envMap && o.material !== floorMat) o.material.envMapIntensity = 0.3 * I * on; });
       stage.visible = on > 0 && off > 0;
       // lamps outside their shots are switched off entirely (cheaper shaders, same picture)
-      title.rig.visible = t >= tl.titleScene;
-      return title.update(t, tl, cfg);
+      title.rig.visible = t >= tl.lightStart;
+      const show = lightShow(t, tl, cfg, title.widths());
+      title.update(t, cfg, show);
+      return show;
     },
   };
 }

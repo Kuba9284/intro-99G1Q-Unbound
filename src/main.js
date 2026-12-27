@@ -44,7 +44,7 @@ function applyAll() {
 function changed(path) {
   tl = buildTimeline(cfg);
   saveConfig(cfg);
-  if (/^(timing|audio\.levels)|sweepSpeed/.test(path)) {
+  if (/^(timing|audio\.levels)|sweepSpeed|subtitle$/.test(path)) {
     playback.invalidate();
     clearTimeout(audioTimer); audioTimer = setTimeout(() => playback.prepare(), 500);
   }
@@ -62,8 +62,11 @@ const api = {
   set(path, value) {
     const keys = path.split('.'), last = keys.pop();
     keys.reduce((o, k) => o[k], cfg)[last] = value;
-    // jump to the finished title so branding edits are visible
-    if (path.startsWith('branding.') && playback.time < tl.sweepEnd) playback.seek(tl.sweepEnd + 0.6);
+    // jump to the lit lettering being edited, so the change is visible
+    if (path.startsWith('branding.')) {
+      const at = buildTimeline(cfg), second = /subtitle/.test(path) && at.hasSecond;
+      playback.seek((second ? at.reveal2 : at.reveal1) + 1.5);
+    }
     changed(path);
   },
   replaceConfig(next) {
@@ -80,7 +83,7 @@ const api = {
       const name = 'own-' + file.name;
       registerFont(name, data);
       cfg.branding.font = name;
-      playback.seek(tl.sweepEnd + 0.6);
+      playback.seek(tl.reveal1 + 1.5);
     } else {
       const gltf = await new GLTFLoader().parseAsync(data, '');
       director.intro.machine.setModel(gltf.scene);

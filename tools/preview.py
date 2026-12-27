@@ -14,7 +14,8 @@ with sync_playwright() as p:
       for(let i=0;i<n;i++){v.setInt16(44+i*4,Math.max(-1,Math.min(1,L[i]))*32767,true); v.setInt16(46+i*4,Math.max(-1,Math.min(1,R[i]))*32767,true);}
       return await new Promise(r=>{const f=new FileReader(); f.onload=()=>r(f.result.split(',')[1]); f.readAsDataURL(new Blob([v.buffer]))});})()""")
     (out / 'a.wav').write_bytes(base64.b64decode(wav))
-    for i in range(15 * FPS + 1):
+    frames = round(ev("__intro.tl.duration") * FPS)
+    for i in range(frames + 1):
         url = ev(f"(()=>{{__intro.renderAt({i / FPS}); return document.getElementById('stage').toDataURL('image/jpeg', 0.94)}})()")
         (out / f'{i:04d}.jpg').write_bytes(base64.b64decode(url.split(',')[1]))
         if i % 60 == 0: print('frame', i, flush=True)
