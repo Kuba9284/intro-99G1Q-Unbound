@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createMannequin } from './mannequin.js';
 import { createSlotMachine } from './slotMachine.js';
-import { createTitle, VIEW_H, VIEW_W } from './title.js';
-import { TEXT_U, CUBE_U, wideShot } from './layout.js';
+import { createTitle } from './title.js';
 import { lightShow } from './lightshow.js';
 import { ramp, pulse } from './math.js';
 
@@ -22,11 +21,13 @@ export function createIntroScene(renderer) {
   floor.rotation.x = -Math.PI / 2; floor.position.z = -6; floor.receiveShadow = true;
   stage.add(floor);
   // let the floor dissolve into black instead of ending in a horizon line
+  const spots = { uMan: { value: new THREE.Vector2() }, uMachine: { value: new THREE.Vector2() } };
   floorMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, spots);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 - smoothstep(5.0, 17.0, length(vW.xz - vec2(1.0, -1.0)));\n#include <opaque_fragment>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nuniform vec2 uMan, uMachine;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 - smoothstep(4.0, 13.0, min(length(vW.xz - uMan), length(vW.xz - uMachine)));\n#include <opaque_fragment>');
   };
 
   // reflections for stage materials only. There is deliberately NO scene.environment:
@@ -53,33 +54,9 @@ export function createIntroScene(renderer) {
   const rimC = spot(0xffae4d, 45, [-3.2, 1.4, -1.4], [0, 0.9, 0], { group: 'slot' });
   spot(0x46608f, 30, [-1.5, 1.2, 3.6], [0, 0.8, 0], { group: 'slot' });
 
-  const envMats = () => [stage, machine.root].forEach(group => group.traverse(o => {
+  const envMats = () => stage.traverse(o => {
     for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial && m.envMap !== env) { m.envMap = env; m.needsUpdate = true; }
-  }));
-
-  // Behind the lettering shots the machine stays at the far right. Its lamps sit on its far side and
-  // are short-ranged, so none of them can reach the letters.
-  const cubeX = (CUBE_U - TEXT_U) * VIEW_W, cubeSet = new THREE.Group();
-  title.root.add(cubeSet);
-  const cubeLamps = [[0xffd9a0, 9, 3.8, 1.6, 2.4, 2.0], [0xffae4d, 12, 3.4, 2.1, 1.8, -1.2], [0xffe2b0, 6, 3.0, 0.3, 3.1, 0.6]]
-    .map(([color, base, range, dx, y, z]) => {
-      const l = new THREE.PointLight(color, 0, range, 1.4); l.position.set(cubeX + dx, y, z); cubeSet.add(l); return { l, base };
-    });
-
-  /** move the one machine between the stage and the lettering set */
-  function placeMachine(lettering, cfg, level) {
-    const s = cfg.slotMachine;
-    (lettering ? title.root : stage).add(machine.root);
-    if (lettering) {
-      const k = VIEW_H / wideShot(cfg).frameHeight;            // same size on screen as in the wide shot
-      machine.root.position.set(cubeX, -0.14, 0);
-      machine.root.scale.fromArray(s.scale).multiplyScalar(k);
-      machine.root.traverse(o => { if (o.isMesh && o.material.envMap) o.material.envMapIntensity = 0.55 * level * cfg.lighting.stageIntensity; });
-    } else {
-      machine.root.position.fromArray(s.position); machine.root.scale.fromArray(s.scale);
-    }
-    machine.setGlow(lettering ? 0.6 * level : 1);
-  }
+  });
   envMats();
 
   return {
@@ -95,6 +72,7 @@ export function createIntroScene(renderer) {
       const off = t < tl.lightStart ? 1 : 0;
       const I = cfg.lighting.stageIntensity * off;
       const m = cfg.character.position, s = cfg.slotMachine.position;
+      spots.uMan.value.set(m[0], m[2]); spots.uMachine.value.set(s[0], s[2]);
       const accent = 1 + 0.5 * pulse(t, tl.surpriseStart + 0.45, 0.04, 0.2) + 0.55 * pulse(t, tl.machineReveal + 0.5, 0.05, 0.35);
       for (const { l, base, group, rel, relAim } of lights) {
         const o = group === 'man' ? m : s;
@@ -110,12 +88,6 @@ export function createIntroScene(renderer) {
       title.rig.visible = t >= tl.lightStart;
       const show = lightShow(t, tl, cfg, title.widths());
       title.update(t, cfg, show);
-      // the passing light brightens the machine as it gets close
-      const near = show.streak > 0 ? Math.exp(-(((show.u - CUBE_U) / 0.2) ** 2)) * Math.min(1, show.streak) : 0;
-      const level = 0.55 + 0.6 * near;
-      placeMachine(!off, cfg, level);
-      cubeSet.visible = !off;
-      for (const { l, base } of cubeLamps) l.intensity = base * level * cfg.lighting.stageIntensity;
       return show;
     },
   };

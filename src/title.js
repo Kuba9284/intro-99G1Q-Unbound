@@ -97,8 +97,7 @@ export function createTitle() {
       if (!probe || !capGeo) return;
       const natural = size1(probe).x, capRatio = size1(capGeo).y;
       // like the original: up to half the frame wide, with a modest cap height
-      // scaling can never push it into the machine's corner of the frame
-      const size = Math.min(Math.min(VIEW_W * 0.48 / natural, VIEW_H * 0.125 / capRatio) * b.fontSize, VIEW_W * 0.5 / natural);
+      const size = Math.min(VIEW_W * 0.48 / natural, VIEW_H * 0.125 / capRatio) * b.fontSize;
       const mesh = new THREE.Mesh(lineGeometry(str, font, size, b.letterSpacing, 0.22, 0.02), mats[i]);
       lines[i].add(mesh);
       const width = mesh.geometry.boundingBox.max.x - mesh.geometry.boundingBox.min.x;

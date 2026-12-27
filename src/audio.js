@@ -1,7 +1,7 @@
 // CinematicAudioController: the whole soundtrack is synthesised into one buffer against the same
 // timeline as the picture, so pause/seek/replay stay sample-accurate and deterministic.
 import { rng } from './math.js';
-import { passWindows } from './lightshow.js';
+import { passWindows, passPower } from './lightshow.js';
 
 export async function renderSoundtrack(tl, cfg) {
   const sr = 44100;
@@ -111,8 +111,8 @@ export async function renderSoundtrack(tl, cfg) {
   whoosh(bus.whoosh, G + 0.1, F - G, 0.8, 350, 5200, [-0.9, 0.9]);
 
   // 07 light passing behind the lettering: each one is a heavy, low swish across the speakers
-  const passes = (which, level) => passWindows(tl, which).forEach(([a, b], i) => {
-    const len = b - a;
+  const passes = (which, base) => passWindows(tl, which).forEach(([a, b], i) => {
+    const len = b - a, level = base * (passPower(which, i) < 1 ? 0.22 : 1);       // quiet where the picture is faint
     whoosh(bus.sweep, a, len * 1.15, level * 0.5, 180, 2400 + i * 300, [-0.9, 0.9]);
     noise(bus.sweep, { src: brown, type: 'lowpass', freq: [[a, 180], [a + len * 0.5, 520], [b, 150]], gain: [[a, 0.001], [a + len * 0.45, level], [b + 0.08, 0.001]], pan: [[a, -0.7], [b, 0.7]] });
     tone(bus.impacts, { freq: [[a, 66], [b, 54]], gain: [[a, 0.001], [a + len * 0.4, level * 0.42], [b + 0.05, 0.001]] });

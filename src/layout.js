@@ -1,6 +1,6 @@
-// The one wide composition shared by the run and the lettering: runner on the left, lettering in the
-// middle, slot machine at the far right. u/v are fractions of a 16:9 frame (v measured from the top).
-export const FOV = 30, TEXT_U = 0.5, CUBE_U = 0.87, RUNNER_U = 0.14, RUN_END_U = 0.56, FLOOR_V = 0.6625;
+// Screen marks for the wide run and the lettering: runner on the left, slot machine far off at the
+// right (run only), lettering in the middle. u/v are fractions of a 16:9 frame (v measured from the top).
+export const FOV = 30, TEXT_U = 0.5, CUBE_U = 0.9, RUNNER_U = 0.14, RUN_END_U = 0.56, FLOOR_V = 0.6625;
 const T = Math.tan(FOV * Math.PI / 360), K = 2 * T * 16 / 9;
 
 /** level camera that puts the configured character and machine on those marks */

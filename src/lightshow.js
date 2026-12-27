@@ -18,6 +18,9 @@ export function passWindows(tl, which) {
   return list.map(([a, b]) => [start + a * k, start + b * k]);
 }
 
+/** brightness of a silhouette pass: the first two after the run are only a faint hint */
+export const passPower = (which, i) => which === 0 && i < 2 ? 0.18 : 1;
+
 const OFF = { phase: 'dark', which: 0, u: -0.2, streak: 0, haze: 0, red: 0, floor: 0, wash: 0, front: -1, erase: -1, head: 0, glint: 0 };
 
 /** widths: text widths as a fraction of the frame width, for [first, second] */
@@ -31,9 +34,9 @@ export function lightShow(t, tl, cfg, widths) {
   if (t < reveal) {                                   // silhouette passes: light behind, lettering unlit
     for (const [i, [a, b]] of passWindows(tl, which).entries()) {
       if (t < a || t >= b) continue;
-      const q = (t - a) / (b - a), env = ramp(0, 0.3, q) * (1 - ramp(0.68, 1, q));
-      if (env <= s.streak) continue;
-      Object.assign(s, { phase: 'pass', u: lerp(-0.04, 1.02, q), streak: 0.15 + env, haze: env, floor: env, red: i % 2 ? 0.2 : 0.55 });
+      const q = (t - a) / (b - a), env = ramp(0, 0.3, q) * (1 - ramp(0.68, 1, q)), p = passPower(which, i);
+      if (env * p <= s.haze) continue;
+      Object.assign(s, { phase: 'pass', u: lerp(-0.04, 1.02, q), streak: (0.15 + env) * p, haze: env * p, floor: env * p, red: i % 2 ? 0.2 : 0.55 });
     }
     return s;
   }
