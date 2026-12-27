@@ -37,7 +37,7 @@ const SECTIONS = [
     check('effects.motionBlur', 'Motion blur'), range('effects.blurSamples', 'Blur samples', 2, 24, 1), check('effects.depthOfField', 'Depth of field'),
     range('effects.grain', 'Film grain', 0, 2), range('effects.vignette', 'Vignette', 0, 1.6), range('effects.pixelRatio', 'Max pixel ratio', 0.5, 2, 0.25)]],
   ['Audio', [check('audio.enableAudio', 'Audio enabled'), range('audio.masterVolume', 'Master volume', 0, 1.5),
-    ...['rumble', 'tension', 'whoosh', 'impacts', 'sweep', 'sting'].map(k => range(`audio.levels.${k}`, k[0].toUpperCase() + k.slice(1), 0, 2))]],
+    ...['rumble', 'tension', 'whoosh', 'impacts', 'machine', 'sweep', 'sting'].map(k => range(`audio.levels.${k}`, k[0].toUpperCase() + k.slice(1), 0, 2))]],
   ['Ending', [select('ending.mode', 'After the intro', [['black', 'Stay black'], ['menu', 'Casino menu placeholder'], ['loop', 'Loop']]), check('ending.allowSkip', 'Allow skipping')]],
 ];
 

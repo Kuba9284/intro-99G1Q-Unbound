@@ -24,7 +24,7 @@ const toBuffer = u8 => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLen
 export function registerFont(name, arrayBuffer) {
   cache.set(name, new Font(loader.parse(arrayBuffer)));
 }
-function getFont(name) {
+export function getFont(name) {
   if (!cache.has(name) && FONT_FILES[name]) registerFont(name, toBuffer(FONT_FILES[name]));
   return cache.get(name) || getFont('bebas');
 }
@@ -119,10 +119,13 @@ export function createTitle() {
     lines[0].visible = s.which === 0; lines[1].visible = s.which === 1;
     const x = localX(s.u), front = localX(s.front), erase = localX(s.erase);
 
+    // During the passes the smoke drifts in front of the letters, so they leave no outline and the word
+    // cannot be read until the flash lights it. From the reveal on it sits behind them.
+    haze.position.z = s.phase === 'pass' ? 1.6 : -1.6;
     haze.material.uniforms.gain.value = s.haze * L.haze;
     haze.material.uniforms.time.value = t;
     haze.material.uniforms.headX.value = clamp(x, -9, 9);
-    haze.material.uniforms.capH.value = H;
+    haze.material.uniforms.capH.value = s.phase === 'pass' ? VIEW_H * 0.12 : H;   // nothing about the word shows early
 
     // the flash itself: a lamp riding the leading edge
     const R = 2.4 * Math.max(0.3, L.sweepWidth), gain = L.sweepIntensity / 100;

@@ -49,10 +49,10 @@ export function createIntroScene(renderer) {
   spot(0xfff1dc, 42, [1.8, 4.2, 3.4], [0, 0.9, 0], { shadow: true });
   const rimA = spot(0xffae4d, 85, [-2.6, 2.8, -3.0], [0, 1.2, 0]);
   spot(0x5a78b0, 28, [3.5, 1.6, 2.0], [0, 1.0, 0]);
-  spot(0xffe2b0, 90, [-0.6, 5.2, 1.6], [0, 0.7, 0], { shadow: true, group: 'slot', angle: 0.42 });
-  const rimB = spot(0xffae4d, 70, [3.0, 2.6, -2.8], [0, 0.9, 0], { group: 'slot' });
-  const rimC = spot(0xffae4d, 45, [-3.2, 1.4, -1.4], [0, 0.9, 0], { group: 'slot' });
-  spot(0x46608f, 30, [-1.5, 1.2, 3.6], [0, 0.8, 0], { group: 'slot' });
+  spot(0xffe2b0, 90, [-0.6, 5.6, 2.4], [0, 1.4, 0], { shadow: true, group: 'slot', angle: 0.42 });
+  const rimB = spot(0xffae4d, 46, [3.0, 3.2, -2.8], [0, 1.5, 0], { group: 'slot' });
+  const rimC = spot(0xffae4d, 34, [-3.2, 1.9, -1.4], [0, 1.4, 0], { group: 'slot' });
+  spot(0x46608f, 30, [-1.5, 1.8, 3.8], [0, 1.3, 0], { group: 'slot' });
 
   const envMats = () => stage.traverse(o => {
     for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial && m.envMap !== env) { m.envMap = env; m.needsUpdate = true; }
@@ -73,7 +73,7 @@ export function createIntroScene(renderer) {
       const I = cfg.lighting.stageIntensity * off;
       const m = cfg.character.position, s = cfg.slotMachine.position;
       spots.uMan.value.set(m[0], m[2]); spots.uMachine.value.set(s[0], s[2]);
-      const accent = 1 + 0.5 * pulse(t, tl.surpriseStart + 0.45, 0.04, 0.2) + 0.55 * pulse(t, tl.machineReveal + 0.5, 0.05, 0.35);
+      const accent = 1 + 0.5 * pulse(t, tl.surpriseStart + 0.45, 0.04, 0.2) + 0.2 * pulse(t, tl.slot.stops[2], 0.05, 0.25);
       for (const { l, base, group, rel, relAim } of lights) {
         const o = group === 'man' ? m : s;
         l.position.set(rel.x + o[0], rel.y + o[1], rel.z + o[2]);
@@ -86,6 +86,7 @@ export function createIntroScene(renderer) {
       stage.visible = on > 0 && off > 0;
       // lamps outside their shots are switched off entirely (cheaper shaders, same picture)
       title.rig.visible = t >= tl.lightStart;
+      machine.update(t, tl);
       const show = lightShow(t, tl, cfg, title.widths());
       title.update(t, cfg, show);
       return show;

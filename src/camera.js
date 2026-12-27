@@ -25,8 +25,8 @@ export function cameraState(t, tl, cfg, aspect) {
     focus = M; aperture = 1.3;
   } else if (shot.id === 4) {       // orbit + dolly: the cube stays still, the camera moves
     const e = easeInOut(u);
-    const az = lerp(-0.85, 0.42, e), el = lerp(0.06, 0.34, e), r = lerp(6.4, 4.9, e);
-    tgt = add(S, [0, 0.82, 0]);
+    const az = lerp(-0.72, 0.3, e), el = lerp(0.04, 0.16, e), r = lerp(7.6, 6.0, e);
+    tgt = add(S, [0, 1.38, 0]);
     pos = add(tgt, [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r]);
     fov = 32; focus = S; aperture = 1.1;
   } else if (shot.id <= 6) {        // the wide shot: he sets himself on the left and runs toward the machine

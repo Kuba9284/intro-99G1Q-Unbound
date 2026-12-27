@@ -72,6 +72,13 @@ with sync_playwright() as p:
     level = [round(mean(t), 1) for t in (6.92, 7.35, 7.63, 7.95)]
     print('average brightness of the four passes before the first text', level)
     check('first two passes are far weaker than the next two', max(level[:2]) < 0.45 * min(level[2:]), str(level))
+    early = [6.92, 7.35, 7.63, 7.95, 13.75, 14.0]
+    before = [pix(t) for t in early]
+    ev("window.__keep={...__intro.cfg.branding}; Object.assign(__intro.cfg.branding,{gameTitle:'HHHHH',subtitle:'IIIIIII'}); __intro.intro.applyConfig(__intro.cfg)")
+    after = [pix(t) for t in early]
+    ev("Object.assign(__intro.cfg.branding, __keep); __intro.intro.applyConfig(__intro.cfg)")
+    check('the word cannot be read before the reveal (identical pixels whatever it says)', before == after,
+          str([t for t, a, b in zip(early, before, after) if a != b]))
     info = []
     for t in (2.4, 6.4, 11.0):
         ev(f"__intro.renderer.info.autoReset=false; __intro.renderer.info.reset(); __intro.renderAt({t})")
@@ -105,7 +112,7 @@ with sync_playwright() as p:
         return struct.pack('<III', 0x46546C67, 2, 12+8+len(j)+8+36) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', 36, 0x004E4942) + pos
     pg.click('summary:has-text("Slot machine")')
     pg.set_input_files('label:has-text("Own model") input', files=[{'name': 'machine.glb', 'mimeType': 'model/gltf-binary', 'buffer': glb()}]); pg.wait_for_timeout(1500)
-    check('custom .glb replaces the cube', 'loaded' in ev("document.querySelector('.status').textContent"), ev("document.querySelector('.status').textContent"))
+    check('custom .glb replaces the slot machine', 'loaded' in ev("document.querySelector('.status').textContent"), ev("document.querySelector('.status').textContent"))
     with pg.expect_download() as d: pg.click('text=Export JSON')
     exported = json.load(open(d.value.path())); check('export JSON', exported['timing']['firstExit'] == 14)
     exported['branding']['gameTitle'] = 'IMPORTED'

@@ -11,6 +11,18 @@ const mix = (a, b, t) => Object.fromEntries(POSE_KEYS.map(k => [k, lerp(a[k], b[
 const IDLE = pose({ yaw: -0.3, shLz: -0.2, shRz: 0.2, shLx: 0.02, shRx: -0.02, elL: -0.22, elR: -0.18, hipLx: -0.02, knL: 0.05, knR: 0.02, chestY: -0.04, headY: -0.12, headX: 0.12 });
 const CROUCH = pose({ yaw: Math.PI / 2, spine: 0.34, chest: 0.22, headX: -0.42, shLx: 0.85, shRx: -0.95, shLz: -0.1, shRz: 0.1, elL: -1.35, elR: -1.55, hipLx: -1.25, hipRx: 0.25, knL: 1.75, knR: 1.2, footL: -0.45, footR: 0.3 });
 
+const STRIDE = 2 * Math.PI * 4.6 * 0.85, PHASE = 0.6;   // leg cycle of the run
+
+/** times at which a foot strikes during the run (the soundtrack uses these) */
+export function footfalls(tl) {
+  const out = [];
+  for (let k = 0; ; k++) {
+    const tau = (Math.PI / 2 + k * Math.PI - PHASE) / STRIDE;
+    if (tau >= tl.lightStart - tl.sprintStart - 0.05) return out;
+    out.push(tl.sprintStart + tau);
+  }
+}
+
 /** distance covered tau seconds into the run: an explosive start that ends where the light takes over */
 export function sprintX(tau, tl, cfg) {
   return wideShot(cfg).runLength * clamp(tau / (tl.lightStart - tl.sprintStart)) ** 2;
@@ -50,7 +62,7 @@ export function characterState(t, tl, cfg) {
   if (t >= tl.sprintStart) {
     const tau = t - tl.sprintStart;
     runX = sprintX(tau, tl, cfg);
-    const w = 2 * Math.PI * 4.6, ph = tau * w * 0.85 + 0.6;
+    const ph = tau * STRIDE + PHASE;
     const leg = a => ({ hip: -0.35 - 1.05 * Math.sin(a), knee: 0.35 + 1.75 * Math.pow(Math.max(0, Math.cos(a)), 1.4) + 0.2, foot: 0.45 * Math.sin(a + 2.2) });
     const L = leg(ph), R = leg(ph + Math.PI);
     const run = pose({

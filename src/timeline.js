@@ -23,6 +23,9 @@ export function buildTimeline(cfg) {
   ];
   const shots = list.map(([name, start], i) => ({ id: i + 1, name, start, end: i + 1 < list.length ? list[i + 1][1] : duration }));
   const shotAt = t => { let s = shots[0]; for (const x of shots) if (t >= x.start - 1e-9) s = x; return s; };
-  return { characterReveal, surpriseStart, machineReveal, sprintPrep, sprintStart, lightStart, reveal1, exit1,
+  const span = sprintPrep - machineReveal;
+  const slot = { lever: machineReveal + Math.min(0.04, span * 0.05), spin: machineReveal + Math.min(0.14, span * 0.15),
+    stops: [0.56, 0.7, 0.84].map(k => machineReveal + span * k) };
+  return { slot, characterReveal, surpriseStart, machineReveal, sprintPrep, sprintStart, lightStart, reveal1, exit1,
     hasSecond, second, reveal2, exit2, outro, duration, shots, shotAt };
 }

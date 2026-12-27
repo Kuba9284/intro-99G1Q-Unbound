@@ -19,7 +19,7 @@ export function passWindows(tl, which) {
 }
 
 /** brightness of a silhouette pass: the first two after the run are only a faint hint */
-export const passPower = (which, i) => which === 0 && i < 2 ? 0.18 : 1;
+export const passPower = (which, i) => which === 0 && i < 2 ? 0.06 : 1;
 
 const OFF = { phase: 'dark', which: 0, u: -0.2, streak: 0, haze: 0, red: 0, floor: 0, wash: 0, front: -1, erase: -1, head: 0, glint: 0 };
 

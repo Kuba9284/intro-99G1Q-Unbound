@@ -68,7 +68,7 @@ export function createDirector(canvas) {
 
     post.render(intro.scene, blur, draw, {
       ...look, streak, glint, focus: cam.focusDist, aperture: fx.depthOfField ? cam.aperture : 0,
-      bloom: L.bloomIntensity * (cam.title ? 0.16 : 0.55), threshold: cam.title ? 1.0 : 0.85, exposure: L.exposure,
+      bloom: L.bloomIntensity * (cam.title ? 0.16 : shot.id === 4 ? 0.36 : 0.55), threshold: cam.title ? 1.0 : 0.85, exposure: L.exposure,
       fade: t < tl.characterReveal || t >= tl.outro ? 0 : 1, flash: flash * L.lensFlare,
       flare, flareColor: L.sweepColor, color1: L.streakColor, color2: L.streakColor2,
       vignette: (cam.title ? 0.25 : 0.55) * fx.vignette, grain: fx.grain, time: t,

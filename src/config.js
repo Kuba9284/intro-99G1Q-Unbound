@@ -17,11 +17,11 @@ export const DEFAULT_CONFIG = {
   character: {
     position: [-2.9, 0, 0.4], scale: 1.0, color: '#8F877B', accentColor: '#D4AF37', surpriseIntensity: 1.0,
   },
-  slotMachine: { position: [9.0, 0, -9.0], scale: [1, 1, 1], color: '#1A0F0A', trimColor: '#D4AF37' },
+  slotMachine: { position: [9.0, 0, -9.0], scale: [1, 1, 1], color: '#7A0F18', trimColor: '#D4AF37' },
   effects: { motionBlur: true, blurSamples: 12, depthOfField: true, grain: 1.0, vignette: 1.0, pixelRatio: 1.5 },
   audio: {
     enableAudio: true, masterVolume: 1.0,
-    levels: { rumble: 1, tension: 1, whoosh: 1, impacts: 1, sweep: 1, sting: 1 },
+    levels: { rumble: 1, tension: 1, whoosh: 1, impacts: 1, machine: 1, sweep: 1, sting: 1 },
   },
   ending: { mode: 'black', allowSkip: true },
 };
