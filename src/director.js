@@ -30,7 +30,7 @@ export function createDirector(canvas) {
 
   function renderAt(t, tl, cfg) {
     const shot = tl.shotAt(t), fx = cfg.effects, L = cfg.lighting;
-    const blur = fx.motionBlur && shot.id === 6 ? Math.max(1, Math.min(24, Math.round(fx.blurSamples))) : 1;
+    const blur = fx.motionBlur && shot.id === 6 && t > tl.sprintStart ? Math.max(1, Math.min(24, Math.round(fx.blurSamples))) : 1;
     let frame;
     const draw = i => {
       const st = Math.max(shot.start, t - (i / blur) * (1 / 60));
@@ -48,10 +48,10 @@ export function createDirector(canvas) {
     if (shot.id === 6) {
       const tau = t - tl.sprintStart, leave = ramp(tl.lightStart - 0.22, tl.lightStart, t);
       const [x, y] = project(v.set(man.x, cfg.character.position[1] + 1.3 * cfg.character.scale, cfg.character.position[2]));
-      fxy = [clamp(x, -0.1, 0.92) * (1 - leave) - 0.05 * leave, clamp(y, 0, 1) * (1 - leave) + 0.35 * leave];
-      strength = 0.25 * ramp(0.05, 0.25, tau) + 0.35 * ramp(0.3, 0.42, tau) + 0.9 * ramp(0.52, 0.72, tau);
+      fxy = [x, y];
+      strength = (0.2 * ramp(0.05, 0.25, tau) + 0.25 * ramp(0.3, 0.45, tau) + 0.45 * ramp(0.55, 0.76, tau)) * (1 - 0.6 * leave);
       tail = 0.3 * ramp(0.1, 0.5, tau);
-      flash = 0.3 * ramp(tl.lightStart - 0.1, tl.lightStart, t);
+      flash = 0.18 * ramp(tl.lightStart - 0.1, tl.lightStart, t);
     } else if (cam.title) {
       // the streak runs along the foot of the lettering; positions come from the real camera
       const o = intro.title.root.position, info = intro.title.info[show.which];

@@ -51,13 +51,20 @@ with sync_playwright() as p:
     first = {t: pix(t) for t in times}; [pix(t) for t in (0, 20, 8.4, 4.4)]
     diff = [t for t in reversed(times) if pix(t) != first[t]]
     check('replay is pixel-identical at 9 timestamps', not diff, f'differs at {diff}' if diff else '')
-    maxpix = lambda t: ev(f"(()=>{{__intro.renderAt({t}); const c=document.createElement('canvas'); c.width=320;c.height=180; const g=c.getContext('2d'); g.drawImage(document.getElementById('stage'),0,0,320,180); return g.getImageData(0,0,320,180).data.reduce((m,v,i)=>i%4<3&&v>m?v:m,0)}})()")
+    maxpix = lambda t: ev(f"(()=>{{__intro.renderAt({t}); const c=document.createElement('canvas'); c.width=320;c.height=180; const g=c.getContext('2d'); g.drawImage(document.getElementById('stage'),0,0,320,180); return g.getImageData(0,0,241,180).data.reduce((m,v,i)=>i%4<3&&v>m?v:m,0)}})()")
     opening = [maxpix(t) for t in (0, 0.7, 1.4, 1.98)]
     check('nothing at all on screen for the first 2 s', max(opening) == 0, str(opening))
     ev("__intro.cfg.lighting.haze=0; __intro.cfg.lighting.lensFlare=0")
     unlit = [maxpix(t) for t in (6.93, 7.3, 7.8, 8.34, 14.0)]
     check('lettering emits nothing while unlit (smoke and streak off)', max(unlit) == 0, str(unlit))
     ev("__intro.cfg.lighting.haze=1; __intro.cfg.lighting.lensFlare=1")
+    # ---- layout: runner on the left, lettering in the middle, machine at the far right
+    where = lambda t, what: ev(f"(()=>{{__intro.renderAt({t}); const o=__intro.intro.{what}.root, c=__intro.camera; return o.getWorldPosition(c.position.clone()).project(c).x*0.5+0.5}})()")
+    runner = [round(where(t, 'man'), 2) for t in (5.45, 5.96, 6.2, 6.4, 6.6, 6.749)]
+    cube = [round(where(t, 'machine'), 2) for t in (5.45, 6.749, 8.7, 11.0, 16.0)]
+    print('screen x of runner', runner, 'and machine', cube)
+    check('machine stays at the far right through the run and both texts', min(cube) >= 0.84 and max(cube) - min(cube) < 0.02)
+    check('runner starts left and never gets near the machine', runner[0] < 0.2 and runner[1:] == sorted(runner[1:]) and max(runner) < 0.62)
     info = []
     for t in (2.4, 6.4, 11.0):
         ev(f"__intro.renderer.info.autoReset=false; __intro.renderer.info.reset(); __intro.renderAt({t})")
@@ -107,7 +114,7 @@ with sync_playwright() as p:
     def cols(t):
         ev(f"__intro.renderAt({t})")
         a = np.asarray(Image.open(io.BytesIO(pg.screenshot())).convert('L'))
-        return a.max(axis=0)
+        return a.max(axis=0)[:int(a.shape[1] * 0.755)]     # leave out the machine's corner
     for n, (reveal, exit_) in enumerate([(8.35, 13.35), (14.5, 17.5)], 1):
         full = np.where(cols(reveal + 2) > 40)[0]; L, R = full[0], full[-1]
         span = lambda t: np.where(cols(round(t, 2)) > 40)[0]

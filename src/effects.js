@@ -1,7 +1,7 @@
 // Sprint light trail, sparks, dust and light shafts. All positions are computed from t: no simulation state.
 import * as THREE from 'three';
 import { rng, ramp, pulse, clamp } from './math.js';
-import { characterState, runDistance } from './animation.js';
+import { characterState, sprintX } from './animation.js';
 
 const RIBBON_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const RIBBON_FS = `uniform vec3 color; uniform float gain; varying vec2 vUv;
@@ -68,7 +68,7 @@ export function createEffects(stage) {
       col.set(cfg.lighting.sweepColor);
       const tau = t - tl.sprintStart, running = tau > 0 && t < tl.lightStart;
       const state = running ? characterState(t, tl, cfg) : null;
-      const boost = running ? 1 + 0.9 * ramp(0.3, 0.42, tau) + 3 * ramp(0.52, 0.72, tau) : 0;
+      const boost = running ? 1 + 0.5 * ramp(0.3, 0.45, tau) + 1.1 * ramp(0.55, 0.76, tau) : 0;
       const x0 = m[0], headX = running ? x0 + state.runX : x0;
       for (const r of ribbons) {
         r.m.visible = running;
@@ -84,10 +84,10 @@ export function createEffects(stage) {
 
       for (let i = 0; i < SP; i++) {
         const q = spark[i];
-        const born = q.e * 0.9, age = tau - born;
+        const born = q.e * (tl.lightStart - tl.sprintStart), age = tau - born;
         const alive = running && age > 0 && age < q.life;
         if (!alive) { C.setXYZ(i, 0, 0, 0); P.setXYZ(i, 0, -5, 0); continue; }
-        const bx = x0 + runDistance(born, cfg.character.sprintSpeed);
+        const bx = x0 + sprintX(born, tl, cfg);
         P.setXYZ(i, bx + q.vx * age, m[1] + Math.max(0.02, q.y * scale + q.vy * age - 2 * age * age), m[2] + q.vz * age * 0.6);
         const k = (1 - age / q.life) * 3;
         C.setXYZ(i, k, k * 0.68, k * 0.28);

@@ -13,12 +13,15 @@ Keys: Space pause, Esc skip, R replay, E editor, F frame rate.
 | 2.0 | the character |
 | 2.9 | he notices something to his right |
 | 4.2 | cut to the cube slot machine |
-| 5.4 - 6.75 | he sets himself and sprints into a flash |
+| 5.4 - 6.75 | wide shot: he sets himself on the left, sprints and turns into light mid-frame |
 | 6.75 - 8.35 | light passes behind the unlit first text |
 | 8.35 - 13.35 | the flash lights it, slows along the word and creeps |
 | 13.35 | the light speeds off and the text goes dark |
 | 13.6 - 17.5 | the same again for the second text |
 | 17.5 - 20 | speed off, black, sound tail |
+
+The wide shot and both text shots share one layout (`src/layout.js`): runner on the left, text in the
+middle, slot machine at the far right. The run always stops short of the machine.
 
 The pacing of the text half follows the reference intro it was modelled on. All footage, sound and lettering are original.
 
@@ -76,6 +79,7 @@ python3 tools/fonts.py          # only to regenerate assets/fonts (needs fontToo
 | slotMachine.js | SlotMachineActor |
 | title.js | the lettering, its lights and the smoke |
 | lightshow.js | where the travelling light is at any moment |
+| layout.js | screen positions shared by the run and the text shots |
 | scene.js, director.js, effects.js, post.js | IntroScene, frame composition, effects |
 | audio.js | CinematicAudioController |
 | playback.js, ui.js | PlaybackController, CustomizationUI |

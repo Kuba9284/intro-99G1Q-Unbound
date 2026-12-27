@@ -1,5 +1,6 @@
 // SurpriseAnimation + SprintAnimation. Everything is a pure function of time, so replay is exact.
 import { clamp, lerp, ramp, easeInOut, easeOut, outBack } from './math.js';
+import { wideShot } from './layout.js';
 
 const POSE_KEYS = ['yaw', 'spine', 'chest', 'spineY', 'chestY', 'headY', 'headX', 'neckY',
   'shLx', 'shLz', 'shRx', 'shRz', 'elL', 'elR', 'hipLx', 'hipRx', 'knL', 'knR', 'footL', 'footR', 'hipsY', 'hipsTwist', 'dx'];
@@ -10,9 +11,9 @@ const mix = (a, b, t) => Object.fromEntries(POSE_KEYS.map(k => [k, lerp(a[k], b[
 const IDLE = pose({ yaw: -0.3, shLz: -0.2, shRz: 0.2, shLx: 0.02, shRx: -0.02, elL: -0.22, elR: -0.18, hipLx: -0.02, knL: 0.05, knR: 0.02, chestY: -0.04, headY: -0.12, headX: 0.12 });
 const CROUCH = pose({ yaw: Math.PI / 2, spine: 0.34, chest: 0.22, headX: -0.42, shLx: 0.85, shRx: -0.95, shLz: -0.1, shRz: 0.1, elL: -1.35, elR: -1.55, hipLx: -1.25, hipRx: 0.25, knL: 1.75, knR: 1.2, footL: -0.45, footR: 0.3 });
 
-export function runDistance(tau, V, acc = 0.35) {
-  if (tau <= 0) return 0;
-  return tau < acc ? V * tau ** 3 / (3 * acc * acc) : V * acc / 3 + V * (tau - acc);
+/** distance covered tau seconds into the run: an explosive start that ends where the light takes over */
+export function sprintX(tau, tl, cfg) {
+  return wideShot(cfg).runLength * clamp(tau / (tl.lightStart - tl.sprintStart)) ** 2;
 }
 export function characterState(t, tl, cfg) {
   const k = cfg.character.surpriseIntensity;
@@ -45,11 +46,10 @@ export function characterState(t, tl, cfg) {
     const coil = ramp(span * 0.55, span * 0.82, u);      // weight shift, then dead still
     p.dx = -0.09 * coil; p.spine += 0.07 * coil; p.shRx -= 0.15 * coil; p.shLx += 0.12 * coil; p.knL += 0.1 * coil;
   }
-  let runX = 0, speed = 0;
+  let runX = 0;
   if (t >= tl.sprintStart) {
-    const tau = t - tl.sprintStart, V = cfg.character.sprintSpeed, acc = 0.35;
-    runX = runDistance(tau, V, acc);
-    speed = V * clamp(tau / acc) ** 2;
+    const tau = t - tl.sprintStart;
+    runX = sprintX(tau, tl, cfg);
     const w = 2 * Math.PI * 4.6, ph = tau * w * 0.85 + 0.6;
     const leg = a => ({ hip: -0.35 - 1.05 * Math.sin(a), knee: 0.35 + 1.75 * Math.pow(Math.max(0, Math.cos(a)), 1.4) + 0.2, foot: 0.45 * Math.sin(a + 2.2) });
     const L = leg(ph), R = leg(ph + Math.PI);
@@ -61,11 +61,11 @@ export function characterState(t, tl, cfg) {
     Object.assign(p, mix({ ...p }, run, easeOut(tau / 0.14)));
     p.hipsY = 0.07 * Math.abs(Math.sin(ph)) * clamp(tau / 0.2);
   }
-  return { pose: p, runX, speed };
+  return { pose: p, runX };
 }
 
 export function applyCharacter(man, t, tl, cfg) {
-  const { pose: p, runX, speed } = characterState(t, tl, cfg);
+  const { pose: p, runX } = characterState(t, tl, cfg);
   man.reset();
   const b = man.bones;
   b.hips.rotation.y = p.hipsTwist;
@@ -86,5 +86,5 @@ export function applyCharacter(man, t, tl, cfg) {
   man.root.rotation.y = p.yaw;
   man.body.position.y = -man.soleHeight() + p.hipsY;
   man.root.updateMatrixWorld(true);
-  return { runX, speed, x: x + p.dx + runX };
+  return { runX, x: x + p.dx + runX };
 }

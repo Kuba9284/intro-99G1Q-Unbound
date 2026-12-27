@@ -35,6 +35,8 @@ export function createSlotMachine() {
 
   return {
     root, materials: [bodyMat, trim],
+    /** brightness of the unlit base ring */
+    setGlow(level) { glow.color.setHex(0xffa53d).multiplyScalar(level); },
     applyConfig(c) {
       root.position.fromArray(c.slotMachine.position); root.scale.fromArray(c.slotMachine.scale);
       bodyMat.color.set(c.slotMachine.color); trim.color.set(c.slotMachine.trimColor);

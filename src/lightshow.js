@@ -2,8 +2,8 @@
 // The shape follows the reference intro frame by frame: fast passes behind the lettering, a beat of
 // black, the light races in, slows towards the end of the word, creeps, then shoots off and takes the light with it.
 import { clamp, lerp, ramp, easeIn, monotone, pulse } from './math.js';
+import { TEXT_U } from './layout.js';
 
-export const TEXT_U = 0.45;               // the lettering sits slightly left of centre
 
 // pass windows in seconds, relative to the first pass, and where the reveal falls in the same units
 const PASSES = [

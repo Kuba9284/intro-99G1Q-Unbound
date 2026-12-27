@@ -1,9 +1,8 @@
 // CameraDirector: one authored move per shot, pure function of time.
 import * as THREE from 'three';
 import { clamp, lerp, ramp, easeInOut, easeOut, wobble, pulse } from './math.js';
-import { characterState } from './animation.js';
 import { TITLE_ORIGIN, VIEW_H, VIEW_W } from './title.js';
-import { TEXT_U } from './lightshow.js';
+import { FOV, TEXT_U, wideShot } from './layout.js';
 
 const v = (a, b, t) => a.map((x, i) => lerp(x, b[i], t));
 const add = (a, b) => a.map((x, i) => x + b[i]);
@@ -30,27 +29,19 @@ export function cameraState(t, tl, cfg, aspect) {
     tgt = add(S, [0, 0.82, 0]);
     pos = add(tgt, [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r]);
     fov = 32; focus = S; aperture = 1.1;
-  } else if (shot.id === 5) {       // low side angle on the crouch
-    const e = easeInOut(u) * push;
-    pos = add(M, v([1.55, 0.55, 4.3], [1.05, 0.5, 3.55], e)); tgt = add(M, v([0.75, 0.93, 0], [0.55, 0.9, 0], e));
-    fov = 36; focus = M; aperture = 1.0;
-  } else if (shot.id === 6) {       // tracking whip
-    const tau = t - tl.sprintStart;
-    const lag = characterState(Math.max(tl.sprintStart, t - 0.11), tl, cfg).runX;
-    const lead = Math.min(lag, 11);
-    const k = ramp(0, 0.3, tau);
-    pos = add(M, [1.05 + lead * 0.72, lerp(0.5, 0.75, k), lerp(3.55, 6.2, k)]);
-    tgt = add(M, [0.55 + lead * 0.9, lerp(0.9, 1.0, k), 0]);
-    fov = lerp(36, 54, k); roll = -0.07 * k;
-    const sh = shake * (0.035 * k + 0.09 * pulse(t, tl.sprintStart, 0.02, 0.12));
+  } else if (shot.id <= 6) {        // the wide shot: he sets himself on the left and runs toward the machine
+    const w = wideShot(cfg), tau = t - tl.sprintStart;
+    const e = clamp((t - tl.sprintPrep) / (tl.lightStart - tl.sprintPrep));
+    const d = w.z - 0.12 * e * push;
+    pos = [w.x, w.y, d]; tgt = [w.x, w.y, 0]; fov = FOV;
+    const sh = shake * (0.012 * ramp(0, 0.3, tau) + 0.06 * pulse(t, tl.sprintStart, 0.02, 0.12));
     pos[0] += wobble(t * 2.1, 1) * sh; pos[1] += wobble(t * 2.4, 5) * sh;
-    tgt[1] += wobble(t * 2.2, 9) * sh * 0.6;
   } else {                          // lettering: locked off, barely pushing in
     title = true;
     const e = clamp((t - shot.start) / (shot.end - shot.start));
     fov = 30;
     const vt = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
-    const d = VIEW_H / (2 * vt) * Math.max(1, (16 / 9) / aspect * 0.8) * (1.015 - 0.03 * e * push);
+    const d = VIEW_H / (2 * vt) * Math.max(1, (16 / 9) / aspect) * (1.004 - 0.008 * e * push);
     const cx = TITLE_ORIGIN.x + (0.5 - TEXT_U) * VIEW_W, cy = TITLE_ORIGIN.y + 0.145 * VIEW_H;
     pos = [cx, cy, TITLE_ORIGIN.z + d]; tgt = [cx, cy, TITLE_ORIGIN.z];
   }

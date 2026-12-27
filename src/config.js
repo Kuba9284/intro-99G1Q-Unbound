@@ -15,8 +15,7 @@ export const DEFAULT_CONFIG = {
   },
   camera: { shake: 1.0, zoom: 1.0, pushIn: 1.0 },
   character: {
-    position: [-2.9, 0, 0.4], scale: 1.0, color: '#8F877B', accentColor: '#D4AF37',
-    sprintSpeed: 30, surpriseIntensity: 1.0,
+    position: [-2.9, 0, 0.4], scale: 1.0, color: '#8F877B', accentColor: '#D4AF37', surpriseIntensity: 1.0,
   },
   slotMachine: { position: [4.5, 0, -3.0], scale: [1, 1, 1], color: '#1A0F0A', trimColor: '#D4AF37' },
   effects: { motionBlur: true, blurSamples: 12, depthOfField: true, grain: 1.0, vignette: 1.0, pixelRatio: 1.5 },

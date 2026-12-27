@@ -12,7 +12,7 @@ import bebas from '../assets/fonts/bebas-neue.ttf';
 import montserrat from '../assets/fonts/montserrat.ttf';
 import bodoni from '../assets/fonts/bodoni-moda.ttf';
 import { clamp, ramp } from './math.js';
-import { TEXT_U } from './lightshow.js';
+import { TEXT_U } from './layout.js';
 
 export const FONT_FILES = { bebas, montserrat, bodoni, cinzel, playfair };
 export const TITLE_ORIGIN = new THREE.Vector3(0, 9, -60);
@@ -97,7 +97,8 @@ export function createTitle() {
       if (!probe || !capGeo) return;
       const natural = size1(probe).x, capRatio = size1(capGeo).y;
       // like the original: up to half the frame wide, with a modest cap height
-      const size = Math.min(VIEW_W * 0.48 / natural, VIEW_H * 0.125 / capRatio) * b.fontSize;
+      // scaling can never push it into the machine's corner of the frame
+      const size = Math.min(Math.min(VIEW_W * 0.48 / natural, VIEW_H * 0.125 / capRatio) * b.fontSize, VIEW_W * 0.5 / natural);
       const mesh = new THREE.Mesh(lineGeometry(str, font, size, b.letterSpacing, 0.22, 0.02), mats[i]);
       lines[i].add(mesh);
       const width = mesh.geometry.boundingBox.max.x - mesh.geometry.boundingBox.min.x;
