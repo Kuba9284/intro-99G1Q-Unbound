@@ -1,13 +1,19 @@
-// CinematicAudioController: the whole soundtrack is synthesised into one buffer against the same
+// CinematicAudioController: the whole soundtrack is rendered into one buffer against the same
 // timeline as the picture, so pause/seek/replay stay sample-accurate and deterministic.
+// Everything is synthesised except the motorcycle pass-bys, which are a real recording (assets/README.md).
 import { rng } from './math.js';
 import { passWindows, passPower } from './lightshow.js';
 import { footfalls } from './animation.js';
+import motoMp3 from '../assets/motorcycle-pass.mp3';
+
+// where each of the two bikes goes past the microphone, in seconds into the clip
+const BIKE_PASS = [1.45, 3.05];
 
 export async function renderSoundtrack(tl, cfg) {
   const sr = 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil((tl.duration + 0.1) * sr), sr);
   const R = rng(2026);
+  const moto = await ctx.decodeAudioData(motoMp3.slice().buffer);     // decode takes ownership, so hand it a copy
   const gainNode = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
 
   // ---- master: tone shaping, gentle glue compression, soft clipper
@@ -50,6 +56,13 @@ export async function renderSoundtrack(tl, cfg) {
   for (const [name, level] of Object.entries(cfg.audio.levels)) {
     bus[name] = gainNode(level, duck);
     bus[name].connect(gainNode(SEND[name] ?? 0.3, reverb));
+  }
+
+  // the recorded bikes follow the same level sliders but get little hall: they bring their own open air
+  const dry = {};
+  for (const name of ['whoosh', 'sweep']) {
+    dry[name] = gainNode(cfg.audio.levels[name], duck);
+    dry[name].connect(gainNode(0.08, reverb));
   }
 
   const white = ctx.createBuffer(2, sr * 4, sr), brown = ctx.createBuffer(2, sr * 4, sr);
@@ -109,6 +122,21 @@ export async function renderSoundtrack(tl, cfg) {
   const swell = (dest, end, len, level) => {
     noise(dest, { type: 'highpass', freq: [[end - len, 600], [end, 5200]], gain: [[end - len, 0.001], [end - 0.012, level], [end, 0.001]] });
     tone(dest, { freq: [[end - len, 110], [end, 440]], gain: [[end - len, 0.001], [end - 0.012, level * 0.3], [end, 0.001]] });
+  };
+
+  /**
+   * A recorded bike going past at time t. It plays faster than life, and the speed drops as it goes by,
+   * which tightens the doppler fall to the pace of the light. lead/tail are seconds heard either side.
+   */
+  const bike = (dest, t, which, { level, lead, tail, fast, slow }) => {
+    const src = ctx.createBufferSource(), g = ctx.createGain(), turn = 0.1;
+    const used = fast * (lead - turn) + turn * (fast * 3 + slow) / 4;      // clip seconds consumed before t
+    src.buffer = moto;
+    lin(src.playbackRate, [[t - lead, fast], [t - turn, fast], [t + turn, slow]]);
+    env(g.gain, [[t - lead, 0.001], [t, level], [t + tail * 0.35, level * 0.55], [t + tail, 0.001]]);
+    src.connect(g);
+    out(g, dest, [[t - lead, -0.75], [t - turn, -0.4], [t + turn, 0.45], [t + tail, 0.9]]);
+    src.start(t - lead, BIKE_PASS[which] - used); src.stop(t + tail + 0.05);
   };
 
   const A = tl.characterReveal, S = tl.surpriseStart, M = tl.machineReveal, P = tl.sprintPrep, G = tl.sprintStart, F = tl.lightStart;
@@ -172,13 +200,12 @@ export async function renderSoundtrack(tl, cfg) {
   swell(bus.whoosh, F - 0.01, 0.45, 0.14);
   hit(bus.impacts, F - 0.01, { from: 100, to: 33, len: 1.3, level: 0.6, click: 0.35 });
 
-  // 07 light passing before the reveal: faint for the first two, then heavy low swishes across the speakers
+  // 07 light passing before the reveal: a bike goes by with each one, only just audible for the first two
   const passes = (which, base) => passWindows(tl, which).forEach(([a, b], i) => {
     const len = b - a, level = base * (passPower(which, i) < 1 ? 0.16 : 1);
-    whoosh(bus.sweep, a, len * 1.2, level * 0.55, 200, 2200 + i * 350, -0.9, 0.9);
+    bike(dry.sweep, a + len * 0.5, i % 2, { level: level * 1.1, lead: 0.24, tail: 0.42, fast: 2.1, slow: 1.55 });
+    whoosh(bus.sweep, a, len * 1.2, level * 0.25, 200, 2200 + i * 350, -0.9, 0.9);
     tone(bus.impacts, { freq: [[a, 68], [b, 50]], gain: [[a, 0.001], [a + len * 0.45, level * 0.5], [b + 0.12, 0.001]] });
-    [-8, 8].forEach(d => tone(bus.sweep, { type: 'sawtooth', detune: d, lp: [[a, 200], [a + len * 0.5, 1100], [b, 200]], freq: [[a, 146.83], [b, 220]],
-      gain: [[a, 0.001], [a + len * 0.5, level * 0.05], [b, 0.001]], pan: [[a, -0.7], [b, 0.7]] }));
   });
 
   // 08 the reveal and the hold: a breath in, a soft strike, then a wide chord until the light leaves
@@ -198,22 +225,21 @@ export async function renderSoundtrack(tl, cfg) {
 
   // 09 the light speeds off and takes the lettering with it
   const leave = 0.24 / Math.max(0.1, cfg.lighting.sweepSpeed);
-  const exit = (t, level) => {
+  const exit = (t, level, which, tail) => {
+    bike(dry.whoosh, t + leave * 0.6, which, { level: level * 1.4, lead: 0.7, tail, fast: 1.7, slow: 1.3 });
     swell(bus.whoosh, t, 0.32, level * 0.16);
-    whoosh(bus.whoosh, t - 0.12, leave + 0.42, level, 280, 6400, -0.3, 0.95);
-    tone(bus.whoosh, { type: 'sawtooth', freq: [[t, 880], [t + leave + 0.25, 146.83]], lp: [[t, 3000], [t + leave + 0.25, 300]],
-      gain: [[t, 0.001], [t + leave * 0.5, level * 0.07], [t + leave + 0.25, 0.001]], pan: [[t, 0], [t + leave + 0.25, 0.95]] });
+    whoosh(bus.whoosh, t - 0.12, leave + 0.42, level * 0.35, 280, 6400, -0.3, 0.95);
     hit(bus.impacts, t + leave * 0.45, { from: 115, to: 36, len: 0.8, level: level * 0.6, click: 0.28 });
   };
 
   passes(0, 0.72);
   hold(tl.reveal1, tl.exit1, [[73.42, 0.055], [146.83, 0.034], [220, 0.027], [369.99, 0.019], [554.37, 0.011]], [1174.66, 1479.98, 1760, 2217.46]);
-  exit(tl.exit1, 0.55);
+  exit(tl.exit1, 0.55, 0, 1.0);
   let lastExit = tl.exit1;
   if (tl.hasSecond) {
     passes(1, 0.45);
     hold(tl.reveal2, tl.exit2, [[98, 0.052], [146.83, 0.032], [246.94, 0.027], [293.66, 0.021], [440, 0.013]], [1174.66, 1567.98, 1975.53, 2349.32]);
-    exit(tl.exit2, 0.6);
+    exit(tl.exit2, 0.6, 1, 1.0);
     lastExit = tl.exit2;
   }
 

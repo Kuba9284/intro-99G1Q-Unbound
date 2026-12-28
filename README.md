@@ -23,7 +23,8 @@ Keys: Space pause, Esc skip, R replay, E editor, F frame rate.
 The wide shot has the runner on the left and the slot machine far off at the right (`src/layout.js`);
 the run stops well short of it. The machine is not shown once the lettering appears.
 
-The pacing of the text half follows the reference intro it was modelled on. All footage, sound and lettering are original.
+The pacing of the text half follows the reference intro it was modelled on. The footage and lettering are original. The sound is synthesised
+in the page, except the motorcycle pass-bys, which are a CC0 recording from BigSoundBank (see `assets/README.md`).
 
 ## Export to MP4
 
@@ -94,4 +95,4 @@ python3 tools/fonts.py          # only to regenerate assets/fonts (needs fontToo
 ## Licences
 
 Three.js and opentype.js are MIT; Mediabunny and its AAC encoder package are MPL-2.0, and the encoder
-inside it is FFmpeg's (LGPL-2.1+); the fonts are under the SIL Open Font License. The texts are embedded at the top of `index.html`.
+inside it is FFmpeg's (LGPL-2.1+); the fonts are under the SIL Open Font License; the motorcycle recording is CC0. The texts are embedded at the top of `index.html`.

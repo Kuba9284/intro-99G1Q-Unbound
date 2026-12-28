@@ -1,10 +1,10 @@
-// Bundles src/ + Three.js + fonts into one offline index.html at the repo root
+// Bundles src/ + Three.js + fonts + sound into one offline index.html at the repo root
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 const out = await build({
   entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true, write: false,
-  loader: { '.ttf': 'binary' }, legalComments: 'none', charset: 'utf8',
+  loader: { '.ttf': 'binary', '.mp3': 'binary' }, legalComments: 'none', charset: 'utf8',
   // three's TTFLoader imports opentype.js from a CDN; bundle the same version locally instead
   plugins: [{ name: 'local-opentype', setup(b) {
     b.onResolve({ filter: /^https:\/\/cdn\.jsdelivr\.net\/npm\/opentype/ }, () => ({ path: path.resolve('node_modules/opentype.js/dist/opentype.module.js') }));
@@ -13,6 +13,7 @@ const out = await build({
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const css = fs.readFileSync('src/style.css', 'utf8');
 const licences = [
+  'Motorcycle pass-by recording: "2 motorcycle passing" (ID 0906), BigSoundBank.com, CC0 / public domain',
   'Three.js (MIT)\n' + fs.readFileSync('node_modules/three/LICENSE', 'utf8'),
   'opentype.js (MIT)\n' + fs.readFileSync('node_modules/opentype.js/LICENSE', 'utf8'),
   'Mediabunny (MPL-2.0), unmodified, source: https://github.com/Vanilagy/mediabunny\n' + fs.readFileSync('node_modules/mediabunny/LICENSE', 'utf8'),
